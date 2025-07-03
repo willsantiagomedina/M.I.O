@@ -234,12 +234,16 @@ class GhostlyVoiceAssistant:
     def speak(self, text: str) -> None:
         """Convert text to speech and speak it out loud."""
         print(f"Ghostly: {text}")
-        self._stop_speaking = False
-        self.tts_engine.say(text)
-        self.tts_engine.startLoop(False)
-        while self.tts_engine.isBusy() and not self._stop_speaking:
-            self.tts_engine.iterate()
-        self.tts_engine.endLoop()
+        try:
+            self._stop_speaking = False
+            self.tts_engine.say(text)
+            
+            # Use the simpler runAndWait for more reliable speech on macOS
+            self.tts_engine.runAndWait()
+            
+        except Exception as e:
+            print(f"⚠️ Speech synthesis error: {e}")
+            print("Continuing without speech...")
     
     def get_friendly_response(self, category: str) -> str:
         """Get a random friendly response from the specified category."""
@@ -381,9 +385,12 @@ class GhostlyVoiceAssistant:
     
     def _cleanup(self):
         """Clean up resources before shutting down."""
-        if self._interrupt_listener:
-            self._interrupt_listener(wait_for_stop=False)
-            self._interrupt_listener = None
+        try:
+            if hasattr(self, '_interrupt_listener') and self._interrupt_listener:
+                self._interrupt_listener(wait_for_stop=False)
+                self._interrupt_listener = None
+        except Exception as e:
+            print(f"Cleanup warning: {e}")
     
     def run(self) -> None:
         """Main loop for the voice assistant with wake word detection."""
