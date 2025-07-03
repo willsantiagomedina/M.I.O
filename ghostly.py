@@ -13,7 +13,11 @@ import subprocess
 import threading
 import queue
 import audioop
+import concurrent.futures
+import asyncio
+import aiohttp
 from typing import Optional
+from functools import lru_cache
 
 class GhostlyVoiceAssistant:
     def __init__(self, model_name: str = "mistral"):
@@ -70,17 +74,22 @@ class GhostlyVoiceAssistant:
             print(f"⚠️ Microphone calibration warning: {e}")
             raise Exception(f"Microphone calibration failed: {e}")
         
-        # Enhanced noise handling configuration
-        self.recognizer.energy_threshold = max(self.recognizer.energy_threshold, 300)  # Lower for better sensitivity
-        self.recognizer.dynamic_energy_threshold = False  # Disable for consistent threshold
-        self.recognizer.pause_threshold = 1.0  # Longer pause for complete phrases
-        self.recognizer.phrase_threshold = 0.5  # Better phrase detection
-        self.recognizer.non_speaking_duration = 1.0  # Longer for better audio capture
+        # Enhanced noise handling configuration - OPTIMIZED FOR SPEED
+        self.recognizer.energy_threshold = max(self.recognizer.energy_threshold, 300)
+        self.recognizer.dynamic_energy_threshold = True  # Enable for faster adaptation
+        self.recognizer.pause_threshold = 0.6  # FASTER: Reduced pause time
+        self.recognizer.phrase_threshold = 0.3  # FASTER: Quicker phrase detection
+        self.recognizer.non_speaking_duration = 0.6  # FASTER: Shorter wait times
         
         print(f"⚙️ Final energy threshold: {self.recognizer.energy_threshold}")
         
         print("✨ Ghostly Voice Assistant initialized with love!")
         print(f"🔊 Say '{self.wake_word}' to wake me up!")
+        
+        # Performance optimizations
+        self.executor = concurrent.futures.ThreadPoolExecutor(max_workers=4)
+        self._audio_cache = {}
+        self._response_cache = {}
         
         # Previous prompt tracking
         self.previous_prompt: str | None = None
@@ -310,20 +319,30 @@ class GhostlyVoiceAssistant:
             return False
     
     def listen_for_command(self) -> Optional[str]:
-        """Listen for a command after wake word is detected."""
+        """Listen for a command after wake word is detected - OPTIMIZED."""
         try:
             with self.microphone as source:
                 print("🎤 I'm listening for your command...")
-                # Adjust for ambient noise before each listen
-                self.recognizer.adjust_for_ambient_noise(source, duration=0.5)
-                # Listen for command with longer timeout
-                audio = self.recognizer.listen(source, timeout=8, phrase_time_limit=15)
+                # FASTER: Reduced ambient noise adjustment time
+                self.recognizer.adjust_for_ambient_noise(source, duration=0.2)
+                # FASTER: Reduced timeout and phrase limit
+                audio = self.recognizer.listen(source, timeout=6, phrase_time_limit=10)
             
             print("🧠 Processing your request...")
-            # Convert speech to text
-            text = self.recognizer.recognize_google(audio)
-            print(f"📝 Command received: {text}")
-            return text.lower()
+            
+            # PERFORMANCE: Use ThreadPool for parallel speech recognition
+            future = self.executor.submit(self._process_speech_recognition, audio)
+            
+            try:
+                text = future.result(timeout=5)  # 5 second max processing time
+                if text:
+                    print(f"📝 Command received: {text}")
+                    return text.lower()
+                else:
+                    return None
+            except concurrent.futures.TimeoutError:
+                print("⏰ Speech processing timeout")
+                return None
             
         except sr.WaitTimeoutError:
             self.speak(self.get_friendly_response("confusion"))
@@ -336,46 +355,97 @@ class GhostlyVoiceAssistant:
             self.speak(self.get_friendly_response("error"))
             return None
     
-    def query_ollama(self, prompt: str) -> Optional[str]:
-        """Send a query to the local Ollama model and get response."""
+    def _process_speech_recognition(self, audio) -> Optional[str]:
+        """Process speech recognition in a separate thread for better performance."""
+        try:
+            return self.recognizer.recognize_google(audio, language='en-US')
+        except:
+            return None
+    
+    @lru_cache(maxsize=50)
+    def _cached_ollama_query(self, prompt_hash: str, prompt: str) -> Optional[str]:
+        """Cached Ollama query to avoid repeat requests."""
+        return self._direct_ollama_query(prompt)
+    
+    def _direct_ollama_query(self, prompt: str) -> Optional[str]:
+        """Direct Ollama query without caching."""
         try:
             system_instruction = "Respond concisely unless asked for detail."
             full_prompt = f"{system_instruction}\n\n{prompt}"
+            
+            # PERFORMANCE: Optimized payload for faster processing
             payload = {
                 "model": self.model_name,
                 "prompt": full_prompt,
-                "stream": False
+                "stream": False,
+                "options": {
+                    "temperature": 0.7,  # Slightly lower for faster generation
+                    "top_p": 0.9,
+                    "num_predict": 200,  # Limit response length for speed
+                    "num_ctx": 2048,     # Smaller context for speed
+                    "repeat_penalty": 1.1
+                }
             }
             
             headers = {
                 "Content-Type": "application/json"
             }
             
-            print(f"Sending query to Ollama model '{self.model_name}'...")
+            # PERFORMANCE: Reduced timeout for faster responses
             response = requests.post(
                 self.ollama_url,
                 json=payload,
                 headers=headers,
-                timeout=30
+                timeout=15  # Reduced from 30 to 15 seconds
             )
             
             if response.status_code == 200:
                 result = response.json()
                 model_response = result.get("response", "").strip()
-                print(f"Model response: {model_response}")
                 return model_response
             else:
-                print(f"Ollama API error: {response.status_code} - {response.text}")
+                print(f"Ollama API error: {response.status_code}")
                 return None
                 
         except requests.exceptions.ConnectionError:
             print("Could not connect to Ollama. Make sure it's running on localhost:11434")
             return None
         except requests.exceptions.Timeout:
-            print("Ollama request timed out")
+            print("⚡ Ollama request timed out (optimized for speed)")
             return None
         except Exception as e:
             print(f"Error querying Ollama: {e}")
+            return None
+    
+    def query_ollama(self, prompt: str) -> Optional[str]:
+        """Send a query to the local Ollama model with caching and optimization."""
+        print(f"🚀 FAST: Querying Ollama model '{self.model_name}'...")
+        
+        # PERFORMANCE: Use hash for caching similar prompts
+        prompt_hash = str(hash(prompt.strip().lower()))
+        
+        # Check cache first
+        if prompt_hash in self._response_cache:
+            print("⚡ CACHE HIT: Using cached response")
+            return self._response_cache[prompt_hash]
+        
+        # Submit to thread pool for parallel processing
+        future = self.executor.submit(self._direct_ollama_query, prompt)
+        
+        try:
+            response = future.result(timeout=12)  # 12 second max wait
+            if response:
+                # Cache the response
+                self._response_cache[prompt_hash] = response
+                print(f"⚡ FAST Response: {response[:60]}...")
+                return response
+            return None
+            
+        except concurrent.futures.TimeoutError:
+            print("⚡ Ollama processing timeout - response taking too long")
+            return "I'm thinking a bit slowly right now. Could you try rephrasing that?"
+        except Exception as e:
+            print(f"Error in parallel Ollama query: {e}")
             return None
     
     def should_exit(self, text: str) -> bool:
