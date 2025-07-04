@@ -224,16 +224,152 @@ class MIOVoiceAssistant:
         # Return original command if no translation found
         return command
     
-    def run_terminal_command(self, command: str):
-        """Execute a shell command and return its output."""
+    def run_terminal_command(self, command: str) -> str:
+        """Execute a shell command and return its output with enhanced security."""
         try:
             # Translate natural language to shell command
             translated_cmd = self.translate_command(command)
-            result = subprocess.run(translated_cmd, shell=True, capture_output=True, text=True)
-            output = result.stdout.strip() or result.stderr.strip()
-            return output
+            print(f"🔧 Executing: {translated_cmd}")
+            
+            # Use check_output for better error handling
+            output = subprocess.check_output(
+                translated_cmd, 
+                shell=True, 
+                stderr=subprocess.STDOUT, 
+                text=True,
+                timeout=30  # 30 second timeout for safety
+            )
+            return output.strip()
+        except subprocess.CalledProcessError as e:
+            return f"Command failed: {e.output.strip() if e.output else 'No output'}"
+        except subprocess.TimeoutExpired:
+            return "Command timed out after 30 seconds"
         except Exception as e:
             return f"Failed to run command: {e}"
+    
+    def launch_application(self, app_name: str) -> str:
+        """Launch macOS applications with M.I.O.'s signature style."""
+        app_mappings = {
+            "visual studio": "Visual Studio Code",
+            "vscode": "Visual Studio Code", 
+            "vs code": "Visual Studio Code",
+            "code": "Visual Studio Code",
+            "spotify": "Spotify",
+            "music": "Spotify",
+            "terminal": "Terminal",
+            "iterm": "iTerm",
+            "safari": "Safari",
+            "browser": "Safari",
+            "chrome": "Google Chrome",
+            "firefox": "Firefox",
+            "finder": "Finder",
+            "calculator": "Calculator",
+            "notes": "Notes",
+            "mail": "Mail",
+            "messages": "Messages",
+            "facetime": "FaceTime",
+            "photoshop": "Adobe Photoshop 2024",
+            "illustrator": "Adobe Illustrator 2024",
+            "discord": "Discord",
+            "slack": "Slack",
+            "zoom": "zoom.us",
+            "teams": "Microsoft Teams"
+        }
+        
+        # Find the application name
+        app_to_launch = None
+        for key, value in app_mappings.items():
+            if key in app_name.lower():
+                app_to_launch = value
+                break
+        
+        if not app_to_launch:
+            return f"I'm not sure what '{app_name}' is. Try being more specific?"
+        
+        try:
+            subprocess.Popen(["open", "-a", app_to_launch])
+            witty_responses = [
+                f"Opening {app_to_launch}. You're welcome.",
+                f"Launching {app_to_launch}. Try not to break it.",
+                f"{app_to_launch} is starting up. I do aim to please.",
+                f"There you go - {app_to_launch} is ready for your brilliance.",
+                f"Consider {app_to_launch} launched. Was there ever any doubt?"
+            ]
+            import random
+            return random.choice(witty_responses)
+        except Exception as e:
+            return f"Well, that's awkward. Couldn't launch {app_to_launch}: {e}"
+    
+    def send_serial_command(self, port: str, command: str, baud_rate: int = 9600) -> str:
+        """Send commands to serial devices (Arduino, ESP32, etc.) - Future mechatronics support."""
+        try:
+            import serial
+            import time
+            
+            # Connect to serial port
+            ser = serial.Serial(port, baud_rate, timeout=1)
+            time.sleep(2)  # Wait for connection to establish
+            
+            # Send command
+            ser.write(f"{command}\n".encode())
+            time.sleep(0.5)
+            
+            # Read response
+            response = ser.read_all().decode().strip()
+            ser.close()
+            
+            return f"Serial response: {response}" if response else "Command sent successfully"
+        except ImportError:
+            return "PySerial not installed. Install with: pip install pyserial"
+        except Exception as e:
+            return f"Serial communication failed: {e}"
+    
+    def handle_hardware_command(self, user_input: str) -> str:
+        """Handle mechatronics and hardware control commands - Future expansion."""
+        hardware_commands = {
+            "rotate servo": "servo.rotate(90)",
+            "read sensor": "sensor.read()",
+            "start motor": "motor.start()",
+            "stop motor": "motor.stop()",
+            "led on": "digitalWrite(LED_PIN, HIGH)",
+            "led off": "digitalWrite(LED_PIN, LOW)",
+            "read temperature": "temperature.read()",
+            "read humidity": "humidity.read()"
+        }
+        
+        for phrase, arduino_cmd in hardware_commands.items():
+            if phrase in user_input.lower():
+                # In the future, this would send to connected Arduino/ESP32
+                return f"Hardware command recognized: {phrase}. Would execute: {arduino_cmd}"
+        
+        return "Hardware command not recognized. Available: rotate servo, read sensor, start/stop motor, led on/off, read temperature/humidity"
+    
+    def load_user_profile(self, filepath="user_profile.txt") -> str:
+        """Load user profile information from file for personalized responses."""
+        try:
+            with open(filepath, "r") as f:
+                profile_content = f.read()
+                print(f"📋 Loaded user profile: {len(profile_content)} characters")
+                return profile_content
+        except FileNotFoundError:
+            print("⚠️ User profile not found. Creating default profile...")
+            # Create a basic profile if none exists
+            default_profile = "User Profile:\n- Name: User\n- Preferences: Enjoys witty AI interactions"
+            with open(filepath, "w") as f:
+                f.write(default_profile)
+            return default_profile
+        except Exception as e:
+            print(f"❌ Error loading user profile: {e}")
+            return ""
+    
+    def update_user_profile(self, new_info: str, filepath="user_profile.txt") -> None:
+        """Add new information to the user profile dynamically."""
+        try:
+            with open(filepath, "a") as f:
+                f.write(f"\n- {new_info}")
+            print(f"✅ Updated profile with: {new_info}")
+        except Exception as e:
+            print(f"❌ Error updating user profile: {e}")
 
     def speak(self, text: str) -> None:
         """Generate M.I.O.'s voice response with interrupt capability for natural conversation."""
@@ -370,9 +506,13 @@ class MIOVoiceAssistant:
         return self._direct_ollama_query(prompt)
     
     def _direct_ollama_query(self, prompt: str) -> Optional[str]:
-        """Direct Ollama query without caching."""
+        """Direct Ollama query without caching, includes user profile context."""
         try:
-            full_prompt = f"Respond concisely unless I say 'in detail'. {prompt}"
+            # Load user profile for personalized responses
+            personal_info = self.load_user_profile()
+            
+            # Construct full prompt with user profile context
+            full_prompt = f"{personal_info}\n\nUser: {prompt}\nM.I.O.:"
             
             # PERFORMANCE: Optimized payload for faster processing
             payload = {
@@ -525,8 +665,43 @@ class MIOVoiceAssistant:
                     self._cleanup()
                     break
 
+                # Handle "remember that" commands for dynamic profile updates
+                if user_input.startswith("remember that"):
+                    info = user_input.replace("remember that", "").strip()
+                    if info:
+                        self.update_user_profile(info)
+                        witty_memory_responses = [
+                            "Got it. Filed away in my perfectly organized memory banks.",
+                            "Noted. I'll remember that better than you remember to charge your devices.",
+                            "Added to my vast collection of random facts about you.",
+                            "Stored. My memory is much more reliable than yours, obviously.",
+                            "Recorded. I never forget anything... unlike some people."
+                        ]
+                        import random
+                        self.speak(random.choice(witty_memory_responses))
+                    else:
+                        self.speak("Remember what exactly? You need to give me something to work with.")
+                    
+                    # Return to wake word listening
+                    self.listening_for_wake_word = True
+                    print("What's next? I'm ready to dazzle you again...")
+                    continue
+
+                # App launcher logic
+                if any(word in user_input.lower() for word in ["open", "launch", "start", "run"]):
+                    # Handle app launching requests
+                    if any(app in user_input.lower() for app in ["visual studio", "vscode", "vs code", "code", "spotify", "music", "terminal", "iterm", "safari", "browser", "chrome", "firefox", "finder", "calculator", "notes", "mail", "messages", "facetime", "photoshop", "illustrator", "discord", "slack", "zoom", "teams"]):
+                        print(f"🚀 Launching application based on: '{user_input}'")
+                        response = self.launch_application(user_input)
+                        self.speak(response)
+                        
+                        # Return to wake word listening
+                        self.listening_for_wake_word = True
+                        print("What's next? I'm ready to dazzle you again...")
+                        continue
+
                 # Check for terminal command requests
-                if user_input.startswith(("run command", "terminal")):
+                if user_input.startswith(("run command", "execute", "terminal")):
                     cmd = user_input.split(" ", 2)[-1]
                     print(f"🔧 Running your command: {cmd}")
                     output = self.run_terminal_command(cmd)
@@ -597,6 +772,8 @@ def main():
     print("• Speak your command after I acknowledge you")
     print("• Press 'q' anytime to quit (if you must)")
     print("• Use 'run command [cmd]' for terminal operations")
+    print("• Say 'remember that [info]' to update your profile")
+    print("• Use 'open [app]' to launch applications")
     print("=" * 60)
     
     try:

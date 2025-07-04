@@ -1,0 +1,7 @@
+User Profile:
+- Name: Will Santiago
+- Age: 15
+- Location: Green Bay, Wisconsin
+- Background: Puerto Rican
+- Interests: programming since age 4, mechatronics, aerospace, coding, trilingual (Spanish, English, Latin)
+- Personality: likes concise answers, playful and teasing AI personality preferred
