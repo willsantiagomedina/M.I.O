@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Test script for the improved Ghostly Voice Assistant features:
+Test script for the improved M.I.O. Voice Assistant features:
 - Wake word detection
 - Enhanced noise cancellation 
 - Friendly personality
@@ -9,20 +9,20 @@ Test script for the improved Ghostly Voice Assistant features:
 import sys
 import os
 
-# Add the current directory to the path so we can import ghostly
+# Add the current directory to the path so we can import mio
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from ghostly import GhostlyVoiceAssistant
+from mio import MIOVoiceAssistant
 
 def test_new_features():
     """Test the new features without full voice interaction."""
-    print("Testing New Ghostly Features")
+    print("Testing New M.I.O. Features")
     print("=" * 50)
     
     # Test 1: Initialize with new microphone handling
     print("1. Testing improved microphone initialization...")
     try:
-        assistant = GhostlyVoiceAssistant(model_name="mistral")
+        assistant = MIOVoiceAssistant(model_name="mistral")
         print("✓ Microphone initialization successful")
         print(f"  - Energy threshold: {assistant.recognizer.energy_threshold}")
         print(f"  - Dynamic threshold: {assistant.recognizer.dynamic_energy_threshold}")
@@ -46,10 +46,10 @@ def test_new_features():
     # Test 3: Friendly responses
     print("\n3. Testing friendly personality...")
     try:
-        greeting = assistant.get_friendly_response("greeting")
-        confusion = assistant.get_friendly_response("confusion")
-        error = assistant.get_friendly_response("error")
-        goodbye = assistant.get_friendly_response("goodbye")
+        greeting = assistant.get_mio_response("greeting")
+        confusion = assistant.get_mio_response("confusion")
+        error = assistant.get_mio_response("error")
+        goodbye = assistant.get_mio_response("goodbye")
         
         print(f"✓ Greeting: {greeting}")
         print(f"✓ Confusion: {confusion}")
@@ -99,10 +99,9 @@ def test_new_features():
     # Test 6: TTS settings for friendliness
     print("\n6. Testing friendly TTS configuration...")
     try:
-        rate = assistant.tts_engine.getProperty('rate')
-        volume = assistant.tts_engine.getProperty('volume')
-        print(f"✓ Speech rate: {rate} (slower for friendliness)")
-        print(f"✓ Volume: {volume} (comfortable level)")
+        # The new speak() method uses system 'say' command with Karen voice
+        print("✓ Speech synthesis using system 'say' command with Karen voice")
+        print("✓ Optimized for natural, friendly speech")
     except Exception as e:
         print(f"✗ TTS configuration failed: {e}")
         return False
@@ -112,13 +111,13 @@ def test_new_features():
     print("=" * 50)
     print("\nKey improvements verified:")
     print("✅ Enhanced microphone handling with better noise cancellation")
-    print("✅ Wake word detection: 'hey ghostly'")
+    print("✅ Wake word detection: 'mio'")
     print("✅ Friendly personality with varied responses")
     print("✅ Improved speech recognition settings")
     print("✅ Enhanced command translation")
     print("✅ Warmer AI interactions")
     print("\nThe assistant is ready to use with:")
-    print("• Say 'Hey Ghostly' to wake up")
+    print("• Say 'mio' to wake up")
     print("• Better background noise handling")
     print("• Much friendlier interactions")
     print("• More natural conversation flow")

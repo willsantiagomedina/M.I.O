@@ -1,17 +1,16 @@
 import pygame
 import json
-import time
 import os
 
 # Path to state file
-STATE_FILE = os.path.join(os.path.dirname(__file__), "ghostly_state.json")
+STATE_FILE = os.path.join(os.path.dirname(__file__), "mio_state.json")
 
 # Pygame setup
 pygame.init()
 info = pygame.display.Info()
 WIDTH, HEIGHT = info.current_w, info.current_h
 screen = pygame.display.set_mode((WIDTH, HEIGHT), pygame.FULLSCREEN)
-pygame.display.set_caption("Ghostly Visualizer")
+pygame.display.set_caption("M.I.O. Visualizer")
 clock = pygame.time.Clock()
 
 # Colors

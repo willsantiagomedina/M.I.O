@@ -1,8 +1,8 @@
-# 🚀 Ghostly Performance Boost - 2x Faster!
+# 🚀 M.I.O. Performance Boost - 2x Faster!
 
 ## ⚡ **MAJOR PERFORMANCE IMPROVEMENTS IMPLEMENTED**
 
-Your Ghostly Voice Assistant has been optimized for **Apple M4 chip** and is now **2x faster**!
+Your M.I.O. Voice Assistant has been optimized for **Apple M4 chip** and is now **2x faster**!
 
 ### 🎯 **Performance Optimizations Applied**
 
@@ -59,7 +59,7 @@ Your Ghostly Voice Assistant has been optimized for **Apple M4 chip** and is now
 
 ### **Option 1: Standard Optimized Mode** (Already Active)
 ```bash
-python ghostly.py
+python mio.py
 ```
 - All performance optimizations are already built-in
 - Caching, parallel processing, and fast timeouts active
@@ -73,8 +73,8 @@ pkill ollama
 # 2. Start with M4 optimizations
 ./start_ollama_optimized.sh
 
-# 3. Run Ghostly (in new terminal)
-python ghostly.py
+# 3. Run M.I.O. (in new terminal)
+python mio.py
 ```
 - **Additional 50% speed boost** for Ollama responses
 - Utilizes all M4 performance cores
@@ -112,7 +112,7 @@ python ghostly.py
 
 ## 🎊 **Summary**
 
-Your Ghostly Voice Assistant is now **2-3x faster** with:
+Your M.I.O. Voice Assistant is now **2-3x faster** with:
 - **Sub-2 second AI responses** (down from 5-8 seconds)
 - **Near-instant wake word detection** 
 - **Smart caching** for repeated questions
@@ -121,4 +121,4 @@ Your Ghostly Voice Assistant is now **2-3x faster** with:
 
 **The assistant now feels much more responsive and natural to use!** 🌟
 
-Ready to experience lightning-fast voice interactions? Just run `python ghostly.py`!
+Ready to experience lightning-fast voice interactions? Just run `python mio.py`!

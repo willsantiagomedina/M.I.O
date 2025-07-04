@@ -6,10 +6,10 @@ import sys
 import os
 import time
 
-# Add the current directory to the path so we can import ghostly
+# Add the current directory to the path so we can import mio
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from ghostly import GhostlyVoiceAssistant
+from mio import MIOVoiceAssistant
 
 def test_full_conversation_flow():
     """Test the complete conversation flow."""
@@ -18,13 +18,13 @@ def test_full_conversation_flow():
     
     try:
         # Initialize assistant
-        print("1. Initializing Ghostly...")
-        assistant = GhostlyVoiceAssistant(model_name="mistral")
-        print("✅ Ghostly initialized successfully!")
+        print("1. Initializing M.I.O....")
+        assistant = MIOVoiceAssistant(model_name="mistral")
+        print("✅ M.I.O. initialized successfully!")
         
         print("\n2. Testing full conversation flow...")
         print("📋 Instructions:")
-        print("   1. Say 'Hey Ghostly' when prompted")
+        print("   1. Say 'mio' when prompted")
         print("   2. Wait for greeting")
         print("   3. Give a command (e.g., 'run command list files')")
         print("   4. Listen for response")
@@ -39,7 +39,7 @@ def test_full_conversation_flow():
             print(f"\n🔄 Attempt {attempts}/{max_attempts}")
             
             # Phase 1: Wait for wake word
-            print("📢 Say 'Hey Ghostly' now...")
+            print("📢 Say 'mio' now...")
             
             timeout = 15  # 15 seconds to say wake word
             start_time = time.time()
@@ -57,7 +57,7 @@ def test_full_conversation_flow():
                         command_start = time.time()
                         
                         while time.time() - command_start < command_timeout:
-                            command = assistant.listen_for_command()
+                            command = assistant.listen()
                             if command:
                                 print(f"✅ Command received: '{command}'")
                                 
@@ -108,7 +108,7 @@ def test_full_conversation_flow():
         return False
 
 if __name__ == "__main__":
-    print("🎤 Ghostly Full Flow Test")
+    print("🎤 M.I.O. Full Flow Test")
     print("This tests the complete conversation cycle:")
     print("Wake word → Greeting → Command → Response → Back to sleep")
     print()
@@ -118,7 +118,7 @@ if __name__ == "__main__":
     if success:
         print("\n🎊 ALL TESTS PASSED!")
         print("The full conversation flow is working correctly!")
-        print("Your Ghostly assistant is ready for use!")
+        print("Your M.I.O. assistant is ready for use!")
     else:
         print("\n❌ Test incomplete")
         print("Some part of the conversation flow needs adjustment.")

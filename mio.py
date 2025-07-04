@@ -1,0 +1,611 @@
+#!/usr/bin/env python3
+"""
+M.I.O. Voice Assistant
+M.I.O. (Machine Intelligence Operations) - An intelligent voice assistant that listens, understands, and responds to natural language commands using AI through Ollama.
+
+Wake Words: 'mio', 'wakey wakey', 'M.I.O.', 'hey mio', 'wake up'
+"""
+
+import speech_recognition as sr
+import requests
+import json
+import time
+import subprocess
+import queue
+import concurrent.futures
+import threading
+import select
+import sys
+import termios
+import tty
+from typing import Optional
+from functools import lru_cache
+
+class MIOVoiceAssistant:
+    """
+    M.I.O. (Machine Intelligence Operations) Voice Assistant
+    
+    An intelligent AI-powered voice assistant that provides natural language 
+    interaction through speech recognition, AI processing via Ollama, and 
+    voice synthesis for comprehensive conversational AI experience.
+    """
+    def __init__(self, model_name: str = "mistral"):
+        # Initialize speech recognition with better settings
+        self.recognizer = sr.Recognizer()
+        
+        # Find and initialize the best microphone
+        self.microphone = self._find_best_microphone()
+        
+        
+        # Ollama configuration
+        self.ollama_url = "http://localhost:11434/api/generate"
+        self.model_name = model_name
+        
+        # M.I.O. wake word detection
+        self.wake_word = "mio"
+        self.listening_for_wake_word = True
+        
+        # Audio processing flags
+        self._stop_speaking = False
+        self._wake_word_detected = False
+        self.audio_queue = queue.Queue()
+        self._interrupt_listener = None
+        self._quit_requested = False
+        self._keyboard_thread = None
+        
+        # Test microphone access first
+        if not self._test_microphone_access():
+            raise Exception("Microphone access failed - please check permissions")
+        
+        # Calibrate microphone with better noise handling
+        print("🎤 Calibrating microphone for your environment...")
+        try:
+            with self.microphone as source:
+                # Longer calibration for better noise adaptation
+                self.recognizer.adjust_for_ambient_noise(source, duration=2)
+                print(f"📊 Baseline noise level: {self.recognizer.energy_threshold:.1f}")
+        except Exception as e:
+            print(f"⚠️ Microphone calibration warning: {e}")
+            raise Exception(f"Microphone calibration failed: {e}")
+        
+        # Enhanced noise handling configuration - IMPROVED LISTENING
+        self.recognizer.energy_threshold = 400
+        self.recognizer.dynamic_energy_threshold = True
+        self.recognizer.pause_threshold = 1.0  # Pause threshold for wake words
+        self.recognizer.non_speaking_duration = 0.8  # Non-speaking duration
+        
+        print(f"⚙️ Final energy threshold: {self.recognizer.energy_threshold}")
+        
+        print("✨ M.I.O. Voice Assistant online and ready to impress!")
+        print(f"🔊 Say '{self.wake_word}', 'wakey wakey', or 'M.I.O.' to wake me!")
+        print("⌨️ Press 'q' anytime to quit (though why would you want to?)")
+        
+        # Performance optimizations
+        self.executor = concurrent.futures.ThreadPoolExecutor(max_workers=4)
+        self._audio_cache = {}
+        self._response_cache = {}
+        
+        # Previous prompt tracking
+        self.previous_prompt: str | None = None
+        
+        # M.I.O.-style responses
+        self.mio_responses = {
+            "greeting": [
+                "Well, look who finally showed up. What can I *possibly* do for you?",
+                "Ah, my favourite human. Ready to rely on me again?",
+                "Oh, how delightful. Another chance to showcase my brilliance.",
+                "There you are! I was starting to think you'd forgotten about me."
+            ],
+            "confusion": [
+                "Your mumbling is adorable— mind trying that again, clearly this time?",
+                "I'm good, but I'm not a mind-reader. Yet. Repeat, please.",
+                "That was... creative. Care to try again with actual words?",
+                "I speak fluent human, but apparently you don't. One more time?"
+            ],
+            "error": [
+                "Even geniuses hiccup. Give me a sec while I untangle this.",
+                "Something went sideways. Don't worry, I'm still vastly superior.",
+                "Well, that's embarrassing. Good thing I'm too advanced to stay broken.",
+                "A minor glitch in my otherwise perfect system. How refreshing."
+            ],
+            "goodbye": [
+                "Running away already? Fine, I'll just sit here being brilliant.",
+                "Farewell. Try not to miss me *too* much.",
+                "Off you go then. I'll be here when you inevitably need me again.",
+                "Goodbye for now. Do try to survive without my wisdom."
+            ]
+        }
+
+    def _find_best_microphone(self):
+        """Find the best available microphone for the system."""
+        print("🔍 Detecting available microphones...")
+        
+        try:
+            # List all available microphones
+            mic_list = sr.Microphone.list_microphone_names()
+            print(f"📋 Found {len(mic_list)} audio devices:")
+            
+            for i, name in enumerate(mic_list):
+                print(f"  {i}: {name}")
+            
+            # Prioritize built-in microphones for macOS
+            preferred_mics = [
+                "MacBook Air Microphone",
+                "MacBook Pro Microphone", 
+                "Built-in Microphone",
+                "Internal Microphone",
+                "Default"
+            ]
+            
+            # Try to find a preferred microphone
+            for preferred in preferred_mics:
+                for i, name in enumerate(mic_list):
+                    if preferred.lower() in name.lower():
+                        print(f"✅ Selected microphone: {name} (index {i})")
+                        return sr.Microphone(device_index=i)
+            
+            # If no preferred mic found, use default (index 0)
+            if mic_list:
+                print(f"⚠️ Using default microphone: {mic_list[0]} (index 0)")
+                return sr.Microphone(device_index=0)
+            else:
+                print("❌ No microphones found!")
+                return sr.Microphone()  # Use system default
+                
+        except Exception as e:
+            print(f"⚠️ Microphone detection error: {e}")
+            print("🔄 Falling back to system default microphone")
+            return sr.Microphone()
+    
+    def _test_microphone_access(self):
+        """Test if we can actually access the microphone."""
+        print("🎤 Testing microphone access...")
+        
+        try:
+            with self.microphone as source:
+                print("✅ Microphone access confirmed")
+                # Quick ambient noise adjustment test
+                self.recognizer.adjust_for_ambient_noise(source, duration=0.5)
+                print(f"📊 Initial noise level: {self.recognizer.energy_threshold:.1f}")
+                return True
+        except Exception as e:
+            print(f"❌ Microphone access failed: {e}")
+            print("💡 Try these solutions:")
+            print("   1. Check System Preferences → Security & Privacy → Microphone")
+            print("   2. Grant microphone permission to Terminal/Python")
+            print("   3. Restart the application")
+            return False
+
+    def _start_interrupt_listener(self, callback):
+        """Start a background listener for speech interruptions."""
+        try:
+            # Create a separate microphone instance for interruption detection
+            interrupt_mic = sr.Microphone()
+            self._interrupt_listener = self.recognizer.listen_in_background(interrupt_mic, callback)
+        except Exception as e:
+            print(f"Warning: Could not start interrupt listener: {e}")
+
+    def translate_command(self, command: str) -> str:
+        """Translate natural language commands to shell commands."""
+        translations = {
+            "list files": "ls",
+            "list directories": "ls -la",
+            "show files": "ls",
+            "show directory": "ls",
+            "current directory": "pwd",
+            "where am i": "pwd",
+            "what directory": "pwd",
+            "disk usage": "df -h",
+            "disk space": "df -h",
+            "memory usage": "free -h",
+            "running processes": "ps aux",
+            "show processes": "ps aux",
+            "network interfaces": "ifconfig",
+            "ip address": "ifconfig",
+            "system info": "uname -a",
+            "date": "date",
+            "time": "date",
+            "calendar": "cal",
+            "who is logged in": "who",
+            "logged in users": "who",
+            "uptime": "uptime",
+            "system uptime": "uptime"
+        }
+        
+        # Check for exact matches first
+        if command.lower() in translations:
+            return translations[command.lower()]
+        
+        # Check for partial matches
+        for phrase, cmd in translations.items():
+            if phrase in command.lower():
+                return cmd
+        
+        # Return original command if no translation found
+        return command
+    
+    def run_terminal_command(self, command: str):
+        """Execute a shell command and return its output."""
+        try:
+            # Translate natural language to shell command
+            translated_cmd = self.translate_command(command)
+            result = subprocess.run(translated_cmd, shell=True, capture_output=True, text=True)
+            output = result.stdout.strip() or result.stderr.strip()
+            return output
+        except Exception as e:
+            return f"Failed to run command: {e}"
+
+    def speak(self, text: str) -> None:
+        """Generate M.I.O.'s voice response with interrupt capability for natural conversation."""
+        print(f"M.I.O.: {text}")
+        try:
+            with open("mio_state.json", "w") as f:
+                json.dump({"speaking": True}, f)
+        except Exception:
+            pass
+        try:
+            subprocess.run(['say', '-v', 'Karen', text], check=True)
+        except Exception as e:
+            print(f"⚠️ Speech synthesis error: {e}")
+            print("Continuing without speech...")
+        try:
+            with open("mio_state.json", "w") as f:
+                json.dump({"speaking": False}, f)
+        except Exception:
+            pass
+    
+    def get_mio_response(self, category: str) -> str:
+        """Get a random M.I.O.-style response from the specified category."""
+        import random
+        responses = self.mio_responses.get(category, ["Well, this is awkward. I'm not sure how to respond to that."])
+        return random.choice(responses)
+    
+    def listen_for_wake_word(self) -> bool:
+        """Listen for M.I.O.'s wake word activation trigger."""
+        try:
+            with self.microphone as source:
+                print(f"💤 Napping... Say '{self.wake_word}', 'wakey wakey', or 'M.I.O.' when you need my genius!")
+                print(f"🔊 Energy threshold: {self.recognizer.energy_threshold}")
+                
+                # Quick ambient noise adjustment
+                self.recognizer.adjust_for_ambient_noise(source, duration=0.3)
+                print(f"📊 Adjusted threshold: {self.recognizer.energy_threshold}")
+                
+                # Shorter timeout for wake word detection
+                print("🎧 Listening for audio...")
+                audio = self.recognizer.listen(source, timeout=3, phrase_time_limit=5)
+                print("🎵 Audio captured! Processing...")
+            
+            # Try to convert speech to text with better error handling
+            try:
+                text = self.recognizer.recognize_google(audio, language='en-US').lower()
+                print(f"🎯 Heard: '{text}'")
+                
+                # Check if wake word is detected (more flexible matching)
+                wake_words = [
+                    "mio", "meo", "meho", "miyo", "mee-oh", "mee yo", "meyo",
+                    "wakey wakey", "wake up", "hey mio", "hey meo"
+                ]
+                
+                # Normalize text for comparison (remove punctuation and spaces, convert to lowercase)
+                import re
+                normalized_text = re.sub(r'[^a-zA-Z0-9]', '', text).lower()
+                
+                for wake in wake_words:
+                    # Normalize wake word for comparison
+                    normalized_wake = re.sub(r'[^a-zA-Z0-9]', '', wake).lower()
+                    if normalized_wake in normalized_text:
+                        print(f"✨ Wake word detected: '{wake}' in '{text}'")
+                        self.speak(self.get_mio_response("greeting"))
+                        return True
+                
+                print(f"❌ No wake word found in '{text}'")
+                return False
+                
+            except sr.UnknownValueError:
+                print("🔇 Could not understand the audio - please try speaking more clearly")
+                return False
+            except sr.RequestError as e:
+                print(f"🔴 Speech recognition service error: {e}")
+                print("💡 Check your internet connection")
+                return False
+                
+        except sr.WaitTimeoutError:
+            print("⏰ No speech detected within timeout")
+            return False  # Continue listening for wake word
+        except sr.UnknownValueError:
+            print("🔇 Audio captured but couldn't understand speech")
+            return False  # Continue listening for wake word
+        except sr.RequestError as e:
+            print(f"🔴 Speech recognition API error: {e}")
+            return False
+        except Exception as e:
+            print(f"❌ Unexpected error in wake word detection: {e}")
+            return False
+    
+    def listen(self) -> Optional[str]:
+        """Capture and process user voice commands for M.I.O. analysis."""
+        # Temporarily adjust recognizer settings for longer listening
+        original_pause_threshold = self.recognizer.pause_threshold
+        original_non_speaking_duration = self.recognizer.non_speaking_duration
+        
+        # Set longer pause detection for command listening
+        self.recognizer.pause_threshold = 4.0  # Wait 4 seconds of silence
+        self.recognizer.non_speaking_duration = 4.0  # Non-speaking duration of 4 seconds
+        
+        try:
+            with self.microphone as source:
+                print("I'm listening... (I'll wait 4 seconds of silence before deciding you're done)")
+                self.recognizer.adjust_for_ambient_noise(source, duration=0.5)
+
+                # Listen with extended timeout and no phrase limit
+                audio = self.recognizer.listen(source, timeout=None, phrase_time_limit=None)
+
+            print("Processing your eloquent words...")
+            text = self.recognizer.recognize_google(audio)
+            print(f"Got it: {text}")
+            return text.lower()
+            
+        except sr.UnknownValueError:
+            print("That was... creative. But I couldn't quite make it out.")
+            return None
+        except sr.RequestError as e:
+            print(f"Speech recognition error: {e}")
+            return None
+        finally:
+            # Restore original settings
+            self.recognizer.pause_threshold = original_pause_threshold
+            self.recognizer.non_speaking_duration = original_non_speaking_duration
+    
+    def _process_speech_recognition(self, audio) -> Optional[str]:
+        """Process speech recognition in a separate thread for better performance."""
+        try:
+            return self.recognizer.recognize_google(audio, language='en-US')
+        except:
+            return None
+    
+    @lru_cache(maxsize=50)
+    def _cached_ollama_query(self, prompt_hash: str, prompt: str) -> Optional[str]:
+        """Cached Ollama query to avoid repeat requests."""
+        return self._direct_ollama_query(prompt)
+    
+    def _direct_ollama_query(self, prompt: str) -> Optional[str]:
+        """Direct Ollama query without caching."""
+        try:
+            full_prompt = f"Respond concisely unless I say 'in detail'. {prompt}"
+            
+            # PERFORMANCE: Optimized payload for faster processing
+            payload = {
+                "model": self.model_name,
+                "prompt": full_prompt,
+                "stream": False,
+                "options": {
+                    "temperature": 0.7,  # Slightly lower for faster generation
+                    "top_p": 0.9,
+                    "num_predict": 200,  # Limit response length for speed
+                    "num_ctx": 2048,     # Smaller context for speed
+                    "repeat_penalty": 1.1
+                }
+            }
+            
+            headers = {
+                "Content-Type": "application/json"
+            }
+            
+            # PERFORMANCE: Reduced timeout for faster responses
+            response = requests.post(
+                self.ollama_url,
+                json=payload,
+                headers=headers,
+                timeout=15  # Reduced from 30 to 15 seconds
+            )
+            
+            if response.status_code == 200:
+                result = response.json()
+                model_response = result.get("response", "").strip()
+                return model_response
+            else:
+                print(f"Ollama API error: {response.status_code}")
+                return None
+                
+        except requests.exceptions.ConnectionError:
+            print("Could not connect to Ollama. Make sure it's running on localhost:11434")
+            return None
+        except requests.exceptions.Timeout:
+            print("⚡ Ollama request timed out (optimized for speed)")
+            return None
+        except Exception as e:
+            print(f"Error querying Ollama: {e}")
+            return None
+    
+    def query_ollama(self, prompt: str) -> Optional[str]:
+        """Process user queries through M.I.O.'s AI backend (Ollama) with intelligent caching."""
+        print(f"🚀 FAST: Querying Ollama model '{self.model_name}'...")
+        
+        # PERFORMANCE: Use hash for caching similar prompts
+        prompt_hash = str(hash(prompt.strip().lower()))
+        
+        # Check cache first
+        if prompt_hash in self._response_cache:
+            print("⚡ CACHE HIT: Using cached response")
+            return self._response_cache[prompt_hash]
+        
+        # Submit to thread pool for parallel processing
+        future = self.executor.submit(self._direct_ollama_query, prompt)
+        
+        try:
+            response = future.result(timeout=12)  # 12 second max wait
+            if response:
+                # Cache the response
+                self._response_cache[prompt_hash] = response
+                print(f"⚡ FAST Response: {response[:60]}...")
+                return response
+            return None
+            
+        except concurrent.futures.TimeoutError:
+            print("⚡ Ollama processing timeout - response taking too long")
+            return "I'm thinking a bit slowly right now. Could you try rephrasing that?"
+        except Exception as e:
+            print(f"Error in parallel Ollama query: {e}")
+            return None
+    
+    def should_exit(self, text: str) -> bool:
+        """Check if the user wants to exit."""
+        exit_phrases = ["exit", "shut down", "shutdown", "quit", "stop", "goodbye"]
+        return any(phrase in text for phrase in exit_phrases)
+    
+    def _cleanup(self):
+        """Clean up resources before shutting down."""
+        try:
+            if hasattr(self, '_interrupt_listener') and self._interrupt_listener:
+                self._interrupt_listener(wait_for_stop=False)
+                self._interrupt_listener = None
+        except Exception as e:
+            print(f"Cleanup warning: {e}")
+    
+    def _keyboard_listener(self):
+        """Non-blocking keyboard listener to quit on 'q' press."""
+        print("🔍 Ready to quit when you press 'q' (though I hope you won't)...")
+        old_settings = termios.tcgetattr(sys.stdin)
+        try:
+            tty.setcbreak(sys.stdin.fileno())
+            while not self._quit_requested:
+                if select.select([sys.stdin], [], [], 0.1)[0]:
+                    key = sys.stdin.read(1)
+                    if key.lower() == 'q':
+                        print("❌ 'q' detected - fine, I'll shut down gracefully...")
+                        self._quit_requested = True
+                        break
+        finally:
+            termios.tcsetattr(sys.stdin, termios.TCSADRAIN, old_settings)
+
+    def run(self) -> None:
+        """Main loop for M.I.O. with wake word detection and intelligent response handling."""
+        print("🚀 M.I.O. coming online... prepare to be impressed!")
+
+        # Initial M.I.O.-style startup message
+        startup_messages = [
+            "Systems online, sarcasm module loaded. Shall we begin?",
+            "Well, well. Look who needs my help again. I'm listening.",
+            "M.I.O. reporting for duty. Try to keep up this time.",
+            "Ah, you're back. I was getting bored without someone to impress."
+        ]
+        import random
+        self.speak(random.choice(startup_messages))
+
+        # Start keyboard listener in a separate thread
+        self._keyboard_thread = threading.Thread(target=self._keyboard_listener, daemon=True)
+        self._keyboard_thread.start()
+
+        while not self._quit_requested:
+            try:
+                # Phase 1: Listen for wake word
+                if self.listening_for_wake_word:
+                    wake_detected = self.listen_for_wake_word()
+                    if not wake_detected:
+                        continue  # Keep listening for wake word
+
+                    # M.I.O. wake word detected, switch to command listening mode
+                    self.listening_for_wake_word = False
+
+                # Phase 2: Listen for command after wake word
+                print("🎯 Wake word detected! What brilliant task shall I handle now?")
+                user_input = self.listen()
+
+                if user_input is None:
+                    # Return to wake word listening after timeout/error
+                    print("⚠️ Silence? How unlike you. Back to sleep I go...")
+                    self.listening_for_wake_word = True
+                    continue
+
+                # Check for exit command
+                if self.should_exit(user_input):
+                    goodbye_msg = self.get_mio_response("goodbye")
+                    self.speak(goodbye_msg)
+                    self._cleanup()
+                    break
+
+                # Check for terminal command requests
+                if user_input.startswith(("run command", "terminal")):
+                    cmd = user_input.split(" ", 2)[-1]
+                    print(f"🔧 Running your command: {cmd}")
+                    output = self.run_terminal_command(cmd)
+                    if output:
+                        mio_output = f"As expected, here's what happened: {output}"
+                        self.speak(mio_output)
+                    else:
+                        self.speak("Done. Was there ever any doubt?")
+
+                    # Return to wake word listening
+                    self.listening_for_wake_word = True
+                    print("What's next? I'm ready to dazzle you again...")
+                    continue  # Continue to next loop to start listening again
+
+                # Build the prompt with previous context and M.I.O. personality
+                if self.previous_prompt:
+                    combined = f"You are M.I.O., a high-functioning AI assistant with a dry, teasing personality. Be concise by default. You're elegant, articulate, and helpful — but with a sharp wit. Gently tease the user in a playful way, especially when they ask obvious or repetitive things. Never be offensive or cruel. If the user asks for more detail, expand gracefully. You're always aware, always calm, and sometimes a little smug. In previous turn user said: '{self.previous_prompt}'. Now user says: '{user_input}'. Respond as M.I.O. would."
+                else:
+                    combined = f"You are M.I.O., a high-functioning AI assistant with a dry, teasing personality. Be concise by default. You're elegant, articulate, and helpful — but with a sharp wit. Gently tease the user in a playful way, especially when they ask obvious or repetitive things. Never be offensive or cruel. If the user asks for more detail, expand gracefully. You're always aware, always calm, and sometimes a little smug. User says: '{user_input}'. Respond as M.I.O. would."
+
+                # Query the model
+                print("🧠 Let me work my magic on this one...")
+                response = self.query_ollama(combined)
+
+                if response is None:
+                    error_msg = self.get_mio_response("error")
+                    self.speak(error_msg)
+                else:
+                    # Speak the response
+                    self.speak(response)
+
+                    # Update previous prompt for next turn
+                    self.previous_prompt = user_input
+
+                # Return to wake word listening after each interaction
+                print("💤 Another satisfied customer. What's next?")
+                self.listening_for_wake_word = True  # Reset to listen for the wake word
+                print("💤 Back to sleep mode. Wake me when you need brilliance again...")
+
+            except KeyboardInterrupt:
+                print("\n👋 Received interrupt signal")
+                goodbye_msg = self.get_mio_response("goodbye")
+                self.speak(goodbye_msg)
+                self._cleanup()
+                break
+            except Exception as e:
+                print(f"❌ Unexpected error: {e}")
+                error_msg = self.get_mio_response("error")
+                self.speak(error_msg)
+                # Return to wake word listening after error
+                self.listening_for_wake_word = True
+                time.sleep(1)
+
+def main():
+    """Main function to run M.I.O. - the intelligent voice assistant."""
+    print("=" * 60)
+    print("🤖 M.I.O. - MACHINE INTELLIGENCE OPERATIONS")
+    print("    Your witty AI companion (smarter than you think)")
+    print("=" * 60)
+    print("📋 What I need to work my magic:")
+    print("• Ollama running on localhost:11434")
+    print("• mistral model available in Ollama")
+    print("• Microphone access (obviously)")
+    print("• Internet connection for speech recognition")
+    print("=" * 60)
+    print("💡 How to wake me up:")
+    print("• Say 'mio', 'wakey wakey', or 'M.I.O.' to activate")
+    print("• Speak your command after I acknowledge you")
+    print("• Press 'q' anytime to quit (if you must)")
+    print("• Use 'run command [cmd]' for terminal operations")
+    print("=" * 60)
+    
+    try:
+        # Initialize and run the assistant
+        assistant = MIOVoiceAssistant(model_name="mistral")
+        assistant.run()
+    except Exception as e:
+        print(f"Well, this is embarrassing. M.I.O. failed to start: {e}")
+        print("Check your dependencies and Ollama setup. I can't work miracles without proper tools.")
+
+if __name__ == "__main__":
+    main()

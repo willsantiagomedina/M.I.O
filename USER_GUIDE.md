@@ -3,7 +3,7 @@
 ## 🌟 New Features Added!
 
 ### ✨ Wake Word Activation
-- **Say "Hey Ghostly"** to wake up the assistant
+- **Say "ghost"** to wake up the assistant
 - No more always-listening - saves battery and privacy
 - Friendly greeting when activated
 
@@ -23,12 +23,12 @@
 
 ### 1. Start Ghostly
 ```bash
-python ghostly.py
+python mio.py
 ```
 
 ### 2. Wake Up Ghostly
-- Wait for: "💤 Sleeping... Say 'hey ghostly' to wake me up!"
-- **Say clearly**: "Hey Ghostly"
+- Wait for: "💤 Sleeping... Say 'mio' to wake me up!"
+- **Say clearly**: "ghost"
 - Listen for friendly greeting
 
 ### 3. Give Commands
@@ -98,7 +98,7 @@ Say any of these to shutdown:
 
 ### Example 1: File Management
 ```
-You: "Hey Ghostly"
+You: "ghost"
 Ghostly: "Hi! I'm excited to help you today!"
 You: "run command list files"
 Ghostly: "Here's what I found: [file listing]"
@@ -106,7 +106,7 @@ Ghostly: "Here's what I found: [file listing]"
 
 ### Example 2: Information Query
 ```
-You: "Hey Ghostly" 
+You: "ghost" 
 Ghostly: "Hey there! How can I brighten your day?"
 You: "What's 25 times 4?"
 Ghostly: "25 times 4 equals 100! Is there anything else you'd like to calculate?"
@@ -114,7 +114,7 @@ Ghostly: "25 times 4 equals 100! Is there anything else you'd like to calculate?
 
 ### Example 3: System Information
 ```
-You: "Hey Ghostly"
+You: "ghost"
 Ghostly: "Hello friend! What can I do for you?"
 You: "terminal system info"
 Ghostly: "Here's what I found: [system information]"
@@ -128,7 +128,7 @@ Ghostly: "Here's what I found: [system information]"
 - **Background noise**: Speak closer to microphone in noisy environments
 
 ### Wake Word Not Detected
-- **Speak clearly**: Say "Hey Ghostly" distinctly
+- **Speak clearly**: Say "ghost" distinctly
 - **Wait for prompt**: Look for "💤 Sleeping..." message
 - **Check audio**: Ensure microphone is working with other apps
 
@@ -140,7 +140,7 @@ Ghostly: "Here's what I found: [system information]"
 ## 🎉 What's Fixed
 
 ✅ **Microphone conflicts resolved** - No more "already inside context manager" errors
-✅ **Wake word detection** - Say "Hey Ghostly" to activate  
+✅ **Wake word detection** - Say "ghost" to activate
 ✅ **Better noise handling** - Automatic threshold adjustment
 ✅ **Friendly personality** - Warm, encouraging responses
 ✅ **Enhanced commands** - Natural language → shell command translation
@@ -154,4 +154,4 @@ Your Ghostly Voice Assistant is now:
 - 🔒 **More private** with wake word activation
 - 🛠️ **More reliable** with improved microphone handling
 
-**Say "Hey Ghostly" and start chatting!** 🗣️✨
+**Say "ghost" and start chatting!** 🗣️✨

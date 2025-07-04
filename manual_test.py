@@ -4,12 +4,11 @@ Manual test script to verify voice command functionality
 """
 import sys
 import os
-import time
 
-# Add the current directory to the path so we can import ghostly
+# Add the current directory to the path so we can import mio
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from ghostly import GhostlyVoiceAssistant
+from mio import MIOVoiceAssistant
 
 def test_voice_commands():
     """Test voice command functionality without full interaction."""
@@ -17,12 +16,12 @@ def test_voice_commands():
     print("=" * 50)
     
     # Initialize the assistant
-    print("1. Initializing Ghostly...")
+    print("1. Initializing M.I.O....")
     try:
-        assistant = GhostlyVoiceAssistant(model_name="mistral")
-        print("✓ Ghostly initialized successfully")
+        assistant = MIOVoiceAssistant(model_name="mistral")
+        print("✓ M.I.O. initialized successfully")
     except Exception as e:
-        print(f"✗ Failed to initialize Ghostly: {e}")
+        print(f"✗ Failed to initialize M.I.O.: {e}")
         return False
     
     # Test command parsing and execution
@@ -88,7 +87,7 @@ def test_voice_commands():
     print("✓ Terminal command execution working")
     print("✓ 'run command list files' -> 'ls' mapping works")
     print("✓ Energy threshold configured (adjust if needed)")
-    print("✓ Interrupt listener for 'ghostly stop' active")
+    print("✓ Interrupt listener for 'mio stop' active")
     print("✓ Ollama AI integration functional")
     
     return True

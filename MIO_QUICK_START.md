@@ -1,14 +1,14 @@
-# 🎉 Ghostly Voice Assistant - READY TO USE!
+# 🎉 M.I.O. Voice Assistant - READY TO USE!
 
 ## ✅ ALL ISSUES FIXED!
 
-Your Ghostly Voice Assistant is now **fully functional** with:
+Your M.I.O. Voice Assistant is now **fully functional** with:
 
 ### 🎤 **MICROPHONE WORKING**
 - ✅ **MacBook Air Microphone** automatically detected and selected
 - ✅ **Speech recognition** capturing audio perfectly
-- ✅ **Wake word detection** responding to "Hey Ghostly" (and variations)
-- ✅ **Flexible matching** handles "hey ghostley", "ghost", "wake up", etc.
+- ✅ **Wake word detection** responding to "mio" (and variations)
+- ✅ **Flexible matching** handles "hey mio", "mio", "wake up", etc.
 
 ### 😊 **FRIENDLY PERSONALITY**  
 - ✅ **Warm greetings**: "Hey there! How can I brighten your day?"
@@ -16,7 +16,7 @@ Your Ghostly Voice Assistant is now **fully functional** with:
 - ✅ **Sweet goodbyes**: "Bye bye! Can't wait to talk again soon!"
 
 ### 🔊 **WAKE WORD ACTIVATION**
-- ✅ **"Hey Ghostly"** wakes up the assistant
+- ✅ **"mio"** wakes up the assistant
 - ✅ **Privacy-friendly** - only listens after activation
 - ✅ **Returns to sleep** after each interaction
 
@@ -24,13 +24,13 @@ Your Ghostly Voice Assistant is now **fully functional** with:
 
 ### 1. Start the Assistant
 ```bash
-cd ~/Documents/Ghostly
-python ghostly.py
+cd ~/Documents/M.I.O.
+python mio.py
 ```
 
-### 2. Wake Up Ghostly
-- Wait for: "💤 Sleeping... Say 'hey ghostly' to wake me up!"
-- **Say clearly**: "Hey Ghostly" (or "Hey Ghost", "Wake up", etc.)
+### 2. Wake Up M.I.O.
+- Wait for: "💤 Sleeping... Say 'mio' to wake me up!"
+- **Say clearly**: "mio" (or "Hey Ghost", "Wake up", etc.)
 - Listen for friendly greeting: "Hey there! How can I brighten your day?"
 
 ### 3. Give Commands
@@ -58,7 +58,7 @@ Say: "goodbye", "exit", "quit", or "shutdown"
 
 ✅ **Microphone Detection**: Automatically finds MacBook Air Microphone  
 ✅ **Speech Recognition**: Google Speech API working with internet connection  
-✅ **Wake Word Matching**: Flexible detection of "ghostly" variations  
+✅ **Wake Word Matching**: Flexible detection of "mio" variations  
 ✅ **Audio Calibration**: Proper noise threshold (300+ with auto-adjustment)  
 ✅ **Error Handling**: Clear feedback when audio isn't understood  
 ✅ **Friendly Responses**: Warm, encouraging personality throughout  
@@ -69,19 +69,19 @@ Say: "goodbye", "exit", "quit", or "shutdown"
 |---------|--------|-------------|
 | Microphone Access | ✅ Working | "Microphone access confirmed" |
 | Audio Capture | ✅ Working | "Audio captured! Processing..." |
-| Speech Recognition | ✅ Working | "Heard: 'hey ghostley'" |
-| Wake Word Detection | ✅ Working | "Wake word detected: 'hey ghostley'" |
+| Speech Recognition | ✅ Working | "Heard: 'hey mio'" |
+| Wake Word Detection | ✅ Working | "Wake word detected: 'hey mio'" |
 | TTS Response | ✅ Working | "Hey there! How can I brighten your day!" |
 | Command Execution | ✅ Working | Terminal commands execute properly |
 | AI Integration | ✅ Working | Ollama responses with friendly personality |
 
 ## 🎊 You're All Set!
 
-Your Ghostly Voice Assistant now has:
+Your M.I.O. Voice Assistant now has:
 - 🎤 **Perfect microphone functionality**
 - 🎯 **Reliable wake word detection** 
 - 🔇 **Superior noise cancellation**
 - 😊 **Warm, friendly personality**
 - 🗣️ **Natural conversation capabilities**
 
-**Just run `python ghostly.py` and say "Hey Ghostly" to start chatting!** 🌟
+**Just run `python mio.py` and say "mio" to start chatting!** 🌟

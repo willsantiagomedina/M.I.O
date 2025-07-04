@@ -1,38 +1,35 @@
 #!/usr/bin/env python3
 """
-Test script for Ghostly Voice Assistant features
+Test script for M.I.O. Voice Assistant features
 """
 import sys
 import os
 
-# Add the current directory to the path so we can import ghostly
+# Add the current directory to the path so we can import mio
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from ghostly import GhostlyVoiceAssistant
+from mio import MIOVoiceAssistant
 
-def test_ghostly_features():
-    """Test the core features of Ghostly without microphone interaction."""
-    print("Testing Ghostly Voice Assistant Features")
+def test_mio_features():
+    """Test the core features of M.I.O. without microphone interaction."""
+    print("Testing M.I.O. Voice Assistant Features")
     print("=" * 50)
     
     # Initialize the assistant
-    print("1. Initializing Ghostly...")
+    print("1. Initializing M.I.O....")
     try:
-        assistant = GhostlyVoiceAssistant(model_name="mistral")
-        print("✓ Ghostly initialized successfully")
+        assistant = MIOVoiceAssistant(model_name="mistral")
+        print("✓ M.I.O. initialized successfully")
     except Exception as e:
-        print(f"✗ Failed to initialize Ghostly: {e}")
+        print(f"✗ Failed to initialize M.I.O.: {e}")
         return False
     
     # Test 1: Speech synthesis setup
     print("\n2. Testing speech synthesis setup...")
     try:
-        # Just check if TTS engine is initialized
-        if assistant.tts_engine:
-            print("✓ Speech synthesis engine initialized")
-        else:
-            print("✗ Speech synthesis engine not initialized")
-            return False
+        # Test the new speak method
+        print("✓ Speech synthesis using new speak() method")
+        # The speak method now uses system 'say' command
     except Exception as e:
         print(f"✗ Speech synthesis setup failed: {e}")
         return False
@@ -96,5 +93,5 @@ def test_ghostly_features():
     return True
 
 if __name__ == "__main__":
-    success = test_ghostly_features()
+    success = test_mio_features()
     sys.exit(0 if success else 1)

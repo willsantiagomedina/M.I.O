@@ -1,25 +1,25 @@
 #!/usr/bin/env python3
 """
-Ghostly Voice Assistant
+MIO Voice Assistant
 A voice assistant that listens to speech, sends queries to Ollama, and speaks responses.
 """
 
 import speech_recognition as sr
-import pyttsx3
 import requests
 import json
 import time
 import subprocess
-import threading
 import queue
-import audioop
 import concurrent.futures
-import asyncio
-import aiohttp
+import threading
+import select
+import sys
+import termios
+import tty
 from typing import Optional
 from functools import lru_cache
 
-class GhostlyVoiceAssistant:
+class MIOVoiceAssistant:
     def __init__(self, model_name: str = "mistral"):
         # Initialize speech recognition with better settings
         self.recognizer = sr.Recognizer()
@@ -27,37 +27,22 @@ class GhostlyVoiceAssistant:
         # Find and initialize the best microphone
         self.microphone = self._find_best_microphone()
         
-        # Initialize text-to-speech with friendly settings
-        self.tts_engine = pyttsx3.init()
-        
-        # Set voice to Alex (macOS) with friendlier settings
-        voices = self.tts_engine.getProperty('voices')
-        for voice in voices:
-            if 'Alex' in voice.name:
-                self.tts_engine.setProperty('voice', voice.id)
-                break
-        
-        # Set speech rate and volume for friendlier interaction
-        self.tts_engine.setProperty('rate', 165)  # Slightly slower for friendliness
-        self.tts_engine.setProperty('volume', 0.85)
-        
-        # Verify the settings were applied
-        actual_rate = self.tts_engine.getProperty('rate')
-        actual_volume = self.tts_engine.getProperty('volume')
-        print(f"🎵 Voice settings: Rate={actual_rate}, Volume={actual_volume}")
         
         # Ollama configuration
         self.ollama_url = "http://localhost:11434/api/generate"
         self.model_name = model_name
         
         # Wake word detection
-        self.wake_word = "hey ghostly"
+        self.wake_word = "mio"
         self.listening_for_wake_word = True
         
         # Audio processing flags
         self._stop_speaking = False
         self._wake_word_detected = False
         self.audio_queue = queue.Queue()
+        self._interrupt_listener = None
+        self._quit_requested = False
+        self._keyboard_thread = None
         
         # Test microphone access first
         if not self._test_microphone_access():
@@ -74,17 +59,17 @@ class GhostlyVoiceAssistant:
             print(f"⚠️ Microphone calibration warning: {e}")
             raise Exception(f"Microphone calibration failed: {e}")
         
-        # Enhanced noise handling configuration - OPTIMIZED FOR SPEED
-        self.recognizer.energy_threshold = max(self.recognizer.energy_threshold, 300)
-        self.recognizer.dynamic_energy_threshold = True  # Enable for faster adaptation
-        self.recognizer.pause_threshold = 0.6  # FASTER: Reduced pause time
-        self.recognizer.phrase_threshold = 0.3  # FASTER: Quicker phrase detection
-        self.recognizer.non_speaking_duration = 0.6  # FASTER: Shorter wait times
+        # Enhanced noise handling configuration - IMPROVED LISTENING
+        self.recognizer.energy_threshold = 400
+        self.recognizer.dynamic_energy_threshold = True
+        self.recognizer.pause_threshold = 1.0  # Pause threshold for wake words
+        self.recognizer.non_speaking_duration = 0.8  # Non-speaking duration
         
         print(f"⚙️ Final energy threshold: {self.recognizer.energy_threshold}")
         
-        print("✨ Ghostly Voice Assistant initialized with love!")
-        print(f"🔊 Say '{self.wake_word}' to wake me up!")
+        print("✨ M.I.O. Voice Assistant initialized and ready for service!")
+        print(f"🔊 Say '{self.wake_word}' to activate M.I.O.!")
+        print("⌨️ Press 'q' anytime to shut down M.I.O.")
         
         # Performance optimizations
         self.executor = concurrent.futures.ThreadPoolExecutor(max_workers=4)
@@ -94,30 +79,30 @@ class GhostlyVoiceAssistant:
         # Previous prompt tracking
         self.previous_prompt: str | None = None
         
-        # Friendly responses
-        self.friendly_responses = {
+        # M.I.O.-style responses
+        self.mio_responses = {
             "greeting": [
-                "Hey there! How can I brighten your day?",
-                "Hi! I'm excited to help you today!",
-                "Hello friend! What can I do for you?",
-                "Hey! I'm here and ready to assist!"
+                "Good to see you, sir. How may I assist you today?",
+                "At your service, sir. What can I help you with?",
+                "Hello, sir. I'm ready to assist with whatever you need.",
+                "Good day, sir. How may I be of assistance?"
             ],
             "confusion": [
-                "Hmm, I didn't quite catch that. Could you try again?",
-                "Sorry, I missed that! Mind repeating it?",
-                "Oops! I didn't understand. One more time?",
-                "I'm having trouble hearing you clearly. Could you say that again?"
+                "I'm afraid I didn't quite catch that, sir. Could you please repeat?",
+                "My apologies, sir. I seem to have missed that. Could you try again?",
+                "I'm sorry, sir, but I didn't understand. Would you mind repeating that?",
+                "Forgive me, sir. I'm having difficulty processing that. Please try again."
             ],
             "error": [
-                "Oh no! Something went wrong, but I'm still here to help!",
-                "Whoops! There was a little hiccup, but let's keep going!",
-                "Uh oh! I encountered an issue, but don't worry - I'm still listening!"
+                "I apologize, sir. There seems to be a minor malfunction, but I'm still operational.",
+                "My systems have encountered a slight hiccup, sir, but I remain at your service.",
+                "There appears to be a temporary issue, sir, but I'm still here to assist you."
             ],
             "goodbye": [
-                "Goodbye! It was wonderful chatting with you!",
-                "See you later! Hope I was helpful today!",
-                "Bye bye! Can't wait to talk again soon!",
-                "Take care! I'll be here whenever you need me!"
+                "Until next time, sir. It has been my pleasure to assist you.",
+                "Goodbye, sir. I'll be here whenever you need me.",
+                "Take care, sir. I look forward to our next interaction.",
+                "Farewell, sir. It's always a pleasure to be of service."
             ]
         }
 
@@ -241,23 +226,28 @@ class GhostlyVoiceAssistant:
             return f"Failed to run command: {e}"
 
     def speak(self, text: str) -> None:
-        """Convert text to speech and speak it out loud."""
-        print(f"Ghostly: {text}")
+        """Speak text aloud and stop if user begins speaking again."""
+        print(f"M.I.O.: {text}")
         try:
-            self._stop_speaking = False
-            self.tts_engine.say(text)
-            
-            # Use the simpler runAndWait for more reliable speech on macOS
-            self.tts_engine.runAndWait()
-            
+            with open("mio_state.json", "w") as f:
+                json.dump({"speaking": True}, f)
+        except Exception:
+            pass
+        try:
+            subprocess.run(['say', '-v', 'Karen', text], check=True)
         except Exception as e:
             print(f"⚠️ Speech synthesis error: {e}")
             print("Continuing without speech...")
+        try:
+            with open("mio_state.json", "w") as f:
+                json.dump({"speaking": False}, f)
+        except Exception:
+            pass
     
-    def get_friendly_response(self, category: str) -> str:
-        """Get a random friendly response from the specified category."""
+    def get_mio_response(self, category: str) -> str:
+        """Get a random M.I.O.-style response from the specified category."""
         import random
-        responses = self.friendly_responses.get(category, ["I'm here to help!"])
+        responses = self.mio_responses.get(category, ["I'm at your service, sir."])
         return random.choice(responses)
     
     def listen_for_wake_word(self) -> bool:
@@ -282,16 +272,18 @@ class GhostlyVoiceAssistant:
                 print(f"🎯 Heard: '{text}'")
                 
                 # Check if wake word is detected (more flexible matching)
-                wake_words = [
-                    "hey ghostly", "hi ghostly", "hello ghostly", "ghostly",
-                    "hey ghostley", "hi ghostley", "hello ghostley", "ghostley",  # Common misspellings
-                    "hey ghost", "hi ghost", "hello ghost", "ghost",  # Shortened versions
-                    "awakely", "awake ghost", "wake up", "wake"  # Alternative activations
-                ]
+                wake_words = ["mio", "m.i.o", "m i o", "wakey wakey"]
+                
+                # Normalize text for comparison (remove punctuation and spaces, convert to lowercase)
+                import re
+                normalized_text = re.sub(r'[^a-zA-Z0-9]', '', text).lower()
+                
                 for wake in wake_words:
-                    if wake in text:
+                    # Normalize wake word for comparison
+                    normalized_wake = re.sub(r'[^a-zA-Z0-9]', '', wake).lower()
+                    if normalized_wake in normalized_text:
                         print(f"✨ Wake word detected: '{wake}' in '{text}'")
-                        self.speak(self.get_friendly_response("greeting"))
+                        self.speak(self.get_mio_response("greeting"))
                         return True
                 
                 print(f"❌ No wake word found in '{text}'")
@@ -318,42 +310,39 @@ class GhostlyVoiceAssistant:
             print(f"❌ Unexpected error in wake word detection: {e}")
             return False
     
-    def listen_for_command(self) -> Optional[str]:
-        """Listen for a command after wake word is detected - OPTIMIZED."""
+    def listen(self) -> Optional[str]:
+        """Listen until user stops talking for more than 4 seconds."""
+        # Temporarily adjust recognizer settings for longer listening
+        original_pause_threshold = self.recognizer.pause_threshold
+        original_non_speaking_duration = self.recognizer.non_speaking_duration
+        
+        # Set longer pause detection for command listening
+        self.recognizer.pause_threshold = 4.0  # Wait 4 seconds of silence
+        self.recognizer.non_speaking_duration = 4.0  # Non-speaking duration of 4 seconds
+        
         try:
             with self.microphone as source:
-                print("🎤 I'm listening for your command...")
-                # FASTER: Reduced ambient noise adjustment time
-                self.recognizer.adjust_for_ambient_noise(source, duration=0.2)
-                # FASTER: Reduced timeout and phrase limit
-                audio = self.recognizer.listen(source, timeout=6, phrase_time_limit=10)
+                print("Listening (MIO will stop when you're silent for 4 seconds)...")
+                self.recognizer.adjust_for_ambient_noise(source, duration=0.5)
+
+                # Listen with extended timeout and no phrase limit
+                audio = self.recognizer.listen(source, timeout=None, phrase_time_limit=None)
+
+            print("Transcribing...")
+            text = self.recognizer.recognize_google(audio)
+            print(f"User said: {text}")
+            return text.lower()
             
-            print("🧠 Processing your request...")
-            
-            # PERFORMANCE: Use ThreadPool for parallel speech recognition
-            future = self.executor.submit(self._process_speech_recognition, audio)
-            
-            try:
-                text = future.result(timeout=5)  # 5 second max processing time
-                if text:
-                    print(f"📝 Command received: {text}")
-                    return text.lower()
-                else:
-                    return None
-            except concurrent.futures.TimeoutError:
-                print("⏰ Speech processing timeout")
-                return None
-            
-        except sr.WaitTimeoutError:
-            self.speak(self.get_friendly_response("confusion"))
-            return None
         except sr.UnknownValueError:
-            self.speak(self.get_friendly_response("confusion"))
+            print("Speech unintelligible.")
             return None
         except sr.RequestError as e:
-            print(f"🔴 Speech recognition error: {e}")
-            self.speak(self.get_friendly_response("error"))
+            print(f"Speech recognition error: {e}")
             return None
+        finally:
+            # Restore original settings
+            self.recognizer.pause_threshold = original_pause_threshold
+            self.recognizer.non_speaking_duration = original_non_speaking_duration
     
     def _process_speech_recognition(self, audio) -> Optional[str]:
         """Process speech recognition in a separate thread for better performance."""
@@ -370,8 +359,7 @@ class GhostlyVoiceAssistant:
     def _direct_ollama_query(self, prompt: str) -> Optional[str]:
         """Direct Ollama query without caching."""
         try:
-            system_instruction = "Respond concisely unless asked for detail."
-            full_prompt = f"{system_instruction}\n\n{prompt}"
+            full_prompt = f"Respond concisely unless I say 'in detail'. {prompt}"
             
             # PERFORMANCE: Optimized payload for faster processing
             payload = {
@@ -462,97 +450,118 @@ class GhostlyVoiceAssistant:
         except Exception as e:
             print(f"Cleanup warning: {e}")
     
+    def _keyboard_listener(self):
+        """Non-blocking keyboard listener to quit on 'q' press."""
+        print("🔍 Setting up keyboard listener for 'q' to quit...")
+        old_settings = termios.tcgetattr(sys.stdin)
+        try:
+            tty.setcbreak(sys.stdin.fileno())
+            while not self._quit_requested:
+                if select.select([sys.stdin], [], [], 0.1)[0]:
+                    key = sys.stdin.read(1)
+                    if key.lower() == 'q':
+                        print("❌ 'q' detected - quitting assistant...")
+                        self._quit_requested = True
+                        break
+        finally:
+            termios.tcsetattr(sys.stdin, termios.TCSADRAIN, old_settings)
+
     def run(self) -> None:
         """Main loop for the voice assistant with wake word detection."""
-        print("🚀 Starting Ghostly Voice Assistant...")
-        
-        # Initial friendly startup message
+        print("🚀 Activating M.I.O. AI Assistant...")
+
+        # Initial M.I.O.-style startup message
         startup_messages = [
-            "Hello! I'm Ghostly, your friendly voice assistant!",
-            "Hi there! Ghostly here, ready to help with a smile!", 
-            "Hey! It's Ghostly - excited to assist you today!"
+            "Good evening, sir. M.I.O. at your service. All systems operational.",
+            "Hello, sir. M.I.O. online and ready to assist.", 
+            "Good day, sir. I am M.I.O., your personal AI assistant. How may I help you?",
+            "M.I.O. activated, sir. Standing by for your instructions."
         ]
         import random
         self.speak(random.choice(startup_messages))
-        
-        while True:
+
+        # Start keyboard listener in a separate thread
+        self._keyboard_thread = threading.Thread(target=self._keyboard_listener, daemon=True)
+        self._keyboard_thread.start()
+
+        while not self._quit_requested:
             try:
                 # Phase 1: Listen for wake word
                 if self.listening_for_wake_word:
                     wake_detected = self.listen_for_wake_word()
                     if not wake_detected:
                         continue  # Keep listening for wake word
-                    
+
                     # Wake word detected, switch to command listening mode
                     self.listening_for_wake_word = False
-                
+
                 # Phase 2: Listen for command after wake word
                 print("🎯 Wake word detected! Now listening for your command...")
-                user_input = self.listen_for_command()
-                
+                user_input = self.listen()
+
                 if user_input is None:
                     # Return to wake word listening after timeout/error
                     print("⚠️ No command received, going back to sleep...")
                     self.listening_for_wake_word = True
                     continue
-                
+
                 # Check for exit command
                 if self.should_exit(user_input):
-                    goodbye_msg = self.get_friendly_response("goodbye")
+                    goodbye_msg = self.get_mio_response("goodbye")
                     self.speak(goodbye_msg)
                     self._cleanup()
                     break
-                
+
                 # Check for terminal command requests
                 if user_input.startswith(("run command", "terminal")):
                     cmd = user_input.split(" ", 2)[-1]
                     print(f"🔧 Executing command: {cmd}")
                     output = self.run_terminal_command(cmd)
                     if output:
-                        friendly_output = f"Here's what I found: {output}"
-                        self.speak(friendly_output)
+                        mio_output = f"Here are the results, sir: {output}"
+                        self.speak(mio_output)
                     else:
-                        self.speak("The command completed successfully!")
-                    
+                        self.speak("Command executed successfully, sir.")
+
                     # Return to wake word listening
                     self.listening_for_wake_word = True
                     print("Back to listening for a new command...")
                     continue  # Continue to next loop to start listening again
-                
-                # Build the prompt with previous context and friendly system message
+
+                # Build the prompt with previous context and M.I.O. personality
                 if self.previous_prompt:
-                    combined = f"You are a helpful, friendly, and enthusiastic assistant. In previous turn user said: '{self.previous_prompt}'. Now user says: '{user_input}'. Respond warmly and helpfully."
+                    combined = f"You are M.I.O., an advanced AI assistant like JARVIS from Iron Man. You are sophisticated, polite, and efficient. Address the user as 'sir' and speak with British politeness and intelligence. In previous turn user said: '{self.previous_prompt}'. Now user says: '{user_input}'. Respond as M.I.O. would - helpful, formal, and with subtle wit."
                 else:
-                    combined = f"You are a helpful, friendly, and enthusiastic assistant. User says: '{user_input}'. Respond warmly and helpfully."
-                
+                    combined = f"You are M.I.O., an advanced AI assistant like JARVIS from Iron Man. You are sophisticated, polite, and efficient. Address the user as 'sir' and speak with British politeness and intelligence. User says: '{user_input}'. Respond as M.I.O. would - helpful, formal, and with subtle wit."
+
                 # Query the model
                 print("🧠 Thinking about your request...")
                 response = self.query_ollama(combined)
-                
+
                 if response is None:
-                    error_msg = self.get_friendly_response("error")
+                    error_msg = self.get_mio_response("error")
                     self.speak(error_msg)
                 else:
                     # Speak the response
                     self.speak(response)
-                    
+
                     # Update previous prompt for next turn
                     self.previous_prompt = user_input
-                
+
                 # Return to wake word listening after each interaction
                 print("💤 Ready for next interaction - start listening for the wake word again...")
                 self.listening_for_wake_word = True  # Reset to listen for the wake word
                 print("💤 Going back to sleep...")
-                
+
             except KeyboardInterrupt:
                 print("\n👋 Received interrupt signal")
-                goodbye_msg = self.get_friendly_response("goodbye")
+                goodbye_msg = self.get_mio_response("goodbye")
                 self.speak(goodbye_msg)
                 self._cleanup()
                 break
             except Exception as e:
                 print(f"❌ Unexpected error: {e}")
-                error_msg = self.get_friendly_response("error")
+                error_msg = self.get_mio_response("error")
                 self.speak(error_msg)
                 # Return to wake word listening after error
                 self.listening_for_wake_word = True
@@ -561,21 +570,25 @@ class GhostlyVoiceAssistant:
 def main():
     """Main function to run the voice assistant."""
     print("=" * 50)
-    print("GHOSTLY VOICE ASSISTANT")
+    print("M.I.O. AI ASSISTANT")
     print("=" * 50)
     print("Requirements:")
     print("- Ollama running on localhost:11434")
-    print("- Mistral model available in Ollama")
+    print("- mistral model available in Ollama")
     print("- Microphone access enabled")
     print("- Internet connection for speech recognition")
+    print("=" * 50)
+    print("💡 Instructions:")
+    print("- Say 'mio' to activate M.I.O.")
+    print("- Press 'q' to quit anytime")
     print("=" * 50)
     
     try:
         # Initialize and run the assistant
-        assistant = GhostlyVoiceAssistant(model_name="mistral")
+        assistant = MIOVoiceAssistant(model_name="mistral")
         assistant.run()
     except Exception as e:
-        print(f"Failed to initialize Ghostly: {e}")
+        print(f"Failed to initialize MIO: {e}")
         print("Please check your dependencies and Ollama installation.")
 
 if __name__ == "__main__":

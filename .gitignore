@@ -44,8 +44,8 @@ Thumbs.db
 # Logs
 *.log
 
-# Ghostly specific
-ghostly_state.json
+# M.I.O. specific
+mio_state.json
 audio_*.wav
 
 # Sensitive files

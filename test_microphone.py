@@ -6,10 +6,10 @@ import sys
 import os
 import time
 
-# Add the current directory to the path so we can import ghostly
+# Add the current directory to the path so we can import mio
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from ghostly import GhostlyVoiceAssistant
+from mio import MIOVoiceAssistant
 
 def test_microphone_only():
     """Test just the microphone functionality without full assistant."""
@@ -18,13 +18,13 @@ def test_microphone_only():
     
     try:
         # Initialize assistant
-        print("1. Initializing Ghostly...")
-        assistant = GhostlyVoiceAssistant(model_name="mistral")
-        print("✅ Ghostly initialized successfully!")
+        print("1. Initializing M.I.O....")
+        assistant = MIOVoiceAssistant(model_name="mistral")
+        print("✅ M.I.O. initialized successfully!")
         
         # Test microphone specifically
         print("\n2. Testing wake word detection...")
-        print("🎤 Say 'Hey Ghostly' within the next 10 seconds...")
+        print("🎤 Say 'mio' within the next 10 seconds...")
         
         start_time = time.time()
         timeout = 10  # 10 second test
@@ -39,7 +39,7 @@ def test_microphone_only():
                     print("\n3. Testing command detection...")
                     print("🗣️ Say a command (e.g., 'run command list files')...")
                     
-                    command = assistant.listen_for_command()
+                    command = assistant.listen()
                     if command:
                         print(f"✅ Command received: '{command}'")
                         
@@ -60,7 +60,7 @@ def test_microphone_only():
                 break
         
         print(f"\n⏰ Test timed out after {timeout} seconds")
-        print("💡 Tip: Make sure to speak clearly and say 'Hey Ghostly'")
+        print("💡 Tip: Make sure to speak clearly and say 'mio'")
         return False
         
     except Exception as e:
@@ -68,17 +68,17 @@ def test_microphone_only():
         return False
 
 if __name__ == "__main__":
-    print("🎤 Ghostly Microphone Test")
+    print("🎤 M.I.O. Microphone Test")
     print("This will test if your microphone is working with wake word detection.")
-    print("You'll have 10 seconds to say 'Hey Ghostly' after initialization.")
+    print("You'll have 10 seconds to say 'mio' after initialization.")
     print()
     
     success = test_microphone_only()
     
     if success:
         print("\n✅ ALL TESTS PASSED!")
-        print("Your microphone is working correctly with Ghostly!")
-        print("You can now run 'python ghostly.py' for the full experience.")
+        print("Your microphone is working correctly with M.I.O.!")
+        print("You can now run 'python mio.py' for the full experience.")
     else:
         print("\n❌ Tests incomplete or failed")
         print("The microphone hardware is detected, but speech recognition may need adjustment.")

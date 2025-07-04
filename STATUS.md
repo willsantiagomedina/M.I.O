@@ -34,11 +34,11 @@ This will guide you through:
 
 ### Full Application Test:
 ```bash
-python ghostly.py
+python mio.py
 ```
 
 Expected flow:
-1. **Initialization**: "💤 Sleeping... Say 'hey ghostly' to wake me up!"
+1. **Initialization**: "💤 Sleeping... Say 'hey ghost' to wake me up!"
 2. **Wake Word**: Say "Hey Ghostly"
 3. **Greeting**: "Hey there! How can I brighten your day?"
 4. **Command Prompt**: "🎯 Wake word detected! Now listening for your command..."
@@ -69,7 +69,7 @@ Your Ghostly Voice Assistant now has:
 
 ## 📝 **Next Steps**
 
-1. **Test**: Run `python ghostly.py` and try the full conversation flow
+1. **Test**: Run `python mio.py` and try the full conversation flow
 2. **Create Remote Repo**: Push this to your private GitHub/GitLab repository
 3. **Enjoy**: Your voice assistant is ready for daily use!
 

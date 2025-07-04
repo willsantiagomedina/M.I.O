@@ -131,7 +131,7 @@ ollama serve
     print("\n🚀 USAGE:")
     print("1. Stop current Ollama: pkill ollama")
     print("2. Start optimized: ./start_ollama_optimized.sh")
-    print("3. Run Ghostly: python ghostly.py")
+    print("3. Run M.I.O.: python mio.py")
     print("4. Enjoy 2x faster responses! 🎊")
     
     return True
