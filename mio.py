@@ -47,6 +47,12 @@ class MIOVoiceAssistant:
         self._background_monitoring = False
         self._last_status_print = 0
         
+        # Conversational mode - stay active for ongoing dialogue
+        self._conversational_mode = False
+        self._last_interaction_time = 0
+        self._conversation_timeout = 8  # seconds of silence before going back to sleep
+        self._microphone_burst_duration = 0.3  # Very short bursts to avoid privacy indicator
+        
         # Audio processing flags
         self._stop_speaking = False
         self._wake_word_detected = False
@@ -399,15 +405,15 @@ class MIOVoiceAssistant:
         return random.choice(responses)
     
     def listen_for_wake_word(self) -> bool:
-        """Listen for M.I.O.'s wake word activation trigger with periodic sampling."""
+        """Listen for M.I.O.'s wake word activation trigger with ultra-short bursts."""
         try:
-            # Quick microphone access - sample for 2 seconds then release
+            # Ultra-short microphone burst to avoid privacy indicator
             with self.microphone as source:
-                # Very quick ambient noise adjustment
-                self.recognizer.adjust_for_ambient_noise(source, duration=0.1)
+                # Minimal ambient noise adjustment
+                self.recognizer.adjust_for_ambient_noise(source, duration=0.05)
                 
-                # Short, periodic sampling to avoid audio muffling
-                audio = self.recognizer.listen(source, timeout=1, phrase_time_limit=2)
+                # Very short burst - reduces privacy indicator blinking
+                audio = self.recognizer.listen(source, timeout=0.3, phrase_time_limit=self._microphone_burst_duration)
             
             # Try to convert speech to text with better error handling
             try:
@@ -636,8 +642,22 @@ class MIOVoiceAssistant:
 
         while not self._quit_requested:
             try:
-                # Phase 1: Listen for wake word
-                if self.listening_for_wake_word:
+                # Check if we're in conversational mode
+                if self._conversational_mode:
+                    time_since_interaction = time.time() - self._last_interaction_time
+                    if time_since_interaction >= self._conversation_timeout:
+                        # Conversation timeout - go back to sleep
+                        self._conversational_mode = False
+                        self.listening_for_wake_word = True
+                        print("💤 Conversation timeout. Going back to sleep mode...")
+                        continue
+                    else:
+                        # Stay in conversational mode - skip wake word detection
+                        print(f"🕰️ Listening for follow-up... ({self._conversation_timeout - int(time_since_interaction)}s remaining)")
+                        pass  # Continue to Phase 2 (listen for command)
+                
+                # Phase 1: Listen for wake word (only if not in conversational mode)
+                elif self.listening_for_wake_word:
                     # Print status occasionally to show M.I.O. is monitoring
                     current_time = time.time()
                     if current_time - self._last_status_print > 300:  # Every 5 minutes
@@ -647,7 +667,7 @@ class MIOVoiceAssistant:
                     wake_detected = self.listen_for_wake_word()
                     if not wake_detected:
                         # Sleep to prevent continuous microphone usage and audio muffling
-                        time.sleep(2)  # Wait 2 seconds before next detection attempt
+                        time.sleep(3)  # Increased to 3 seconds for better privacy
                         continue  # Keep listening for wake word
 
                     # M.I.O. wake word detected, switch to command listening mode
@@ -740,11 +760,11 @@ class MIOVoiceAssistant:
 
                     # Update previous prompt for next turn
                     self.previous_prompt = user_input
-
-                # Return to wake word listening after each interaction
-                print("💤 Another satisfied customer. What's next?")
-                self.listening_for_wake_word = True  # Reset to listen for the wake word
-                print("💤 Back to sleep mode. Wake me when you need brilliance again...")
+                    
+                    # Enter conversational mode - stay active for follow-up questions
+                    self._conversational_mode = True
+                    self._last_interaction_time = time.time()
+                    print("🗨️ Conversational mode active. Ask another question or I'll sleep in 8 seconds.")
 
             except KeyboardInterrupt:
                 print("\n👋 Received interrupt signal")
