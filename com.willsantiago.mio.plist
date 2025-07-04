@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.willsantiago.mio</string>
+    
+    <key>ProgramArguments</key>
+    <array>
+        <string>/Users/willsantiago/.pyenv/versions/3.13.2/bin/python3</string>
+        <string>/Users/willsantiago/Documents/Mio/mio_daemon.py</string>
+    </array>
+    
+    <key>WorkingDirectory</key>
+    <string>/Users/willsantiago/Documents/Mio</string>
+    
+    <key>RunAtLoad</key>
+    <true/>
+    
+    <key>KeepAlive</key>
+    <dict>
+        <key>SuccessfulExit</key>
+        <false/>
+        <key>Crashed</key>
+        <true/>
+    </dict>
+    
+    <key>StandardOutPath</key>
+    <string>/Users/willsantiago/Documents/Mio/logs/mio_daemon_stdout.log</string>
+    
+    <key>StandardErrorPath</key>
+    <string>/Users/willsantiago/Documents/Mio/logs/mio_daemon_stderr.log</string>
+    
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>PATH</key>
+        <string>/Users/willsantiago/.pyenv/shims:/Users/willsantiago/.pyenv/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+        <key>PYTHONPATH</key>
+        <string>/Users/willsantiago/Documents/Mio</string>
+        <key>PYENV_ROOT</key>
+        <string>/Users/willsantiago/.pyenv</string>
+    </dict>
+    
+    <key>ProcessType</key>
+    <string>Background</string>
+    
+    <key>Nice</key>
+    <integer>0</integer>
+    
+    <key>StartInterval</key>
+    <integer>30</integer>
+    
+    <key>ThrottleInterval</key>
+    <integer>10</integer>
+</dict>
+</plist>
