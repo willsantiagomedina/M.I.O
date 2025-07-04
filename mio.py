@@ -136,8 +136,10 @@ class MIOVoiceAssistant:
             for i, name in enumerate(mic_list):
                 print(f"  {i}: {name}")
             
-            # Prioritize built-in microphones for macOS
+            # Prioritize AirPods, then built-in microphones for macOS
             preferred_mics = [
+                "Will Yadiel's AirPods",  # Your AirPods
+                "AirPods",  # Any AirPods
                 "MacBook Air Microphone",
                 "MacBook Pro Microphone", 
                 "Built-in Microphone",
@@ -351,6 +353,195 @@ class MIOVoiceAssistant:
                 return f"Hardware command recognized: {phrase}. Would execute: {arduino_cmd}"
         
         return "Hardware command not recognized. Available: rotate servo, read sensor, start/stop motor, led on/off, read temperature/humidity"
+    
+    def get_weather(self, location="Green Bay, Wisconsin") -> str:
+        """Get weather information for a location."""
+        try:
+            import requests
+            # Using a free weather API (you might want to get an API key for production)
+            url = f"http://wttr.in/{location}?format=%C+%t+%h+%w"
+            response = requests.get(url, timeout=5)
+            if response.status_code == 200:
+                weather_data = response.text.strip()
+                return f"Weather in {location}: {weather_data}"
+            else:
+                return "Couldn't fetch weather data right now. Try again later."
+        except Exception as e:
+            return f"Weather service unavailable: {e}"
+    
+    def search_web(self, query: str) -> str:
+        """Perform a web search and return results."""
+        try:
+            import webbrowser
+            search_url = f"https://www.google.com/search?q={query.replace(' ', '+')}"
+            webbrowser.open(search_url)
+            return f"Opened web search for '{query}' in your browser. You're welcome."
+        except Exception as e:
+            return f"Web search failed: {e}"
+    
+    def get_system_info(self, info_type: str) -> str:
+        """Get various system information."""
+        try:
+            import psutil
+            import platform
+            
+            if "battery" in info_type:
+                battery = psutil.sensors_battery()
+                if battery:
+                    return f"Battery: {battery.percent}% ({'charging' if battery.power_plugged else 'on battery'})"
+                else:
+                    return "Battery information not available"
+            elif "memory" in info_type or "ram" in info_type:
+                memory = psutil.virtual_memory()
+                return f"Memory: {memory.percent}% used ({memory.used // (1024**3)}GB / {memory.total // (1024**3)}GB)"
+            elif "cpu" in info_type:
+                cpu_percent = psutil.cpu_percent(interval=1)
+                return f"CPU usage: {cpu_percent}%"
+            elif "disk" in info_type:
+                disk = psutil.disk_usage('/')
+                return f"Disk: {disk.percent}% used ({disk.used // (1024**3)}GB / {disk.total // (1024**3)}GB)"
+            elif "system" in info_type:
+                return f"System: {platform.system()} {platform.release()} on {platform.machine()}"
+            else:
+                return "Available system info: battery, memory, cpu, disk, system"
+        except ImportError:
+            return "System monitoring not available. Install psutil: pip install psutil"
+        except Exception as e:
+            return f"System info error: {e}"
+    
+    def get_time_info(self, query: str) -> str:
+        """Get time and date information."""
+        try:
+            import datetime
+            now = datetime.datetime.now()
+            
+            if "time" in query:
+                return f"Current time: {now.strftime('%I:%M %p')}"
+            elif "date" in query:
+                return f"Today's date: {now.strftime('%A, %B %d, %Y')}"
+            elif "day" in query:
+                return f"Today is {now.strftime('%A')}"
+            elif "year" in query:
+                return f"Current year: {now.year}"
+            else:
+                return f"Current time: {now.strftime('%I:%M %p on %A, %B %d, %Y')}"
+        except Exception as e:
+            return f"Time info error: {e}"
+    
+    def manage_files(self, command: str, path: str = None) -> str:
+        """File management operations."""
+        try:
+            import os
+            import shutil
+            from pathlib import Path
+            
+            if "list" in command or "show" in command:
+                directory = path or os.getcwd()
+                files = os.listdir(directory)
+                if files:
+                    file_list = ", ".join(files[:10])  # Show first 10 files
+                    suffix = "..." if len(files) > 10 else ""
+                    return f"Files in {directory}: {file_list}{suffix}"
+                else:
+                    return f"Directory {directory} is empty"
+            elif "create" in command and "folder" in command:
+                if path:
+                    os.makedirs(path, exist_ok=True)
+                    return f"Created folder: {path}"
+                else:
+                    return "Specify a folder name to create"
+            elif "delete" in command or "remove" in command:
+                if path and os.path.exists(path):
+                    if os.path.isfile(path):
+                        os.remove(path)
+                        return f"Deleted file: {path}"
+                    else:
+                        return "I only delete files, not folders. Safety first."
+                else:
+                    return "File not found or no path specified"
+            else:
+                return "Available file commands: list files, create folder, delete file"
+        except Exception as e:
+            return f"File operation failed: {e}"
+    
+    def control_system(self, command: str) -> str:
+        """System control operations."""
+        try:
+            witty_responses = {
+                "volume up": "Turning it up. Hope your neighbors don't mind.",
+                "volume down": "Keeping it civil. How responsible.",
+                "mute": "Silence is golden, they say.",
+                "unmute": "Back to the noise of civilization.",
+                "brightness up": "Blinding you with science... or just brightness.",
+                "brightness down": "Easy on the eyes. Smart choice.",
+                "sleep": "Putting your Mac to sleep. Sweet dreams.",
+                "lock": "Locked and loaded. Well, just locked."
+            }
+            
+            if "volume up" in command:
+                subprocess.run(["osascript", "-e", "set volume output volume (output volume of (get volume settings) + 10)"])
+                return witty_responses["volume up"]
+            elif "volume down" in command:
+                subprocess.run(["osascript", "-e", "set volume output volume (output volume of (get volume settings) - 10)"])
+                return witty_responses["volume down"]
+            elif "mute" in command:
+                subprocess.run(["osascript", "-e", "set volume with output muted"])
+                return witty_responses["mute"]
+            elif "unmute" in command:
+                subprocess.run(["osascript", "-e", "set volume without output muted"])
+                return witty_responses["unmute"]
+            elif "brightness up" in command:
+                subprocess.run(["osascript", "-e", "tell application \"System Events\" to key code 144"])
+                return witty_responses["brightness up"]
+            elif "brightness down" in command:
+                subprocess.run(["osascript", "-e", "tell application \"System Events\" to key code 145"])
+                return witty_responses["brightness down"]
+            elif "sleep" in command:
+                subprocess.run(["pmset", "sleepnow"])
+                return witty_responses["sleep"]
+            elif "lock" in command:
+                subprocess.run(["/System/Library/CoreServices/Menu Extras/User.menu/Contents/Resources/CGSession", "-suspend"])
+                return witty_responses["lock"]
+            else:
+                return "Available system controls: volume up/down, mute/unmute, brightness up/down, sleep, lock"
+        except Exception as e:
+            return f"System control failed: {e}"
+    
+    def switch_microphone(self, target: str = None) -> str:
+        """Switch to a different microphone (e.g., AirPods)."""
+        try:
+            import speech_recognition as sr
+            
+            # Get list of available microphones
+            mic_list = sr.Microphone.list_microphone_names()
+            
+            if target:
+                # Look for specific microphone
+                target_lower = target.lower()
+                for i, name in enumerate(mic_list):
+                    if target_lower in name.lower():
+                        self.microphone = sr.Microphone(device_index=i)
+                        return f"Switched to microphone: {name}. Testing... say something!"
+                return f"Microphone '{target}' not found. Available: {', '.join(mic_list[:5])}"
+            else:
+                # Auto-switch to AirPods if available, otherwise use built-in
+                airpods_found = False
+                for i, name in enumerate(mic_list):
+                    if "airpods" in name.lower():
+                        self.microphone = sr.Microphone(device_index=i)
+                        airpods_found = True
+                        return f"Switched to AirPods: {name}. Much better audio quality!"
+                
+                if not airpods_found:
+                    # Fall back to built-in
+                    for i, name in enumerate(mic_list):
+                        if "built-in" in name.lower() or "macbook" in name.lower():
+                            self.microphone = sr.Microphone(device_index=i)
+                            return f"Using built-in microphone: {name}. Connect AirPods for better quality!"
+                
+                return "No suitable microphone found. That's... unexpected."
+        except Exception as e:
+            return f"Microphone switching failed: {e}"
     
     def load_user_profile(self, filepath="user_profile.txt") -> str:
         """Load user profile information from file for personalized responses."""
@@ -642,7 +833,7 @@ class MIOVoiceAssistant:
 
         while not self._quit_requested:
             try:
-                # Check if we're in conversational mode
+                # Check if we're in conversational mode and handle timeout
                 if self._conversational_mode:
                     time_since_interaction = time.time() - self._last_interaction_time
                     if time_since_interaction >= self._conversation_timeout:
@@ -651,13 +842,10 @@ class MIOVoiceAssistant:
                         self.listening_for_wake_word = True
                         print("💤 Conversation timeout. Going back to sleep mode...")
                         continue
-                    else:
-                        # Stay in conversational mode - skip wake word detection
-                        print(f"🕰️ Listening for follow-up... ({self._conversation_timeout - int(time_since_interaction)}s remaining)")
-                        pass  # Continue to Phase 2 (listen for command)
+                    # If still in conversation, skip to Phase 2 (direct listening)
                 
                 # Phase 1: Listen for wake word (only if not in conversational mode)
-                elif self.listening_for_wake_word:
+                if self.listening_for_wake_word and not self._conversational_mode:
                     # Print status occasionally to show M.I.O. is monitoring
                     current_time = time.time()
                     if current_time - self._last_status_print > 300:  # Every 5 minutes
@@ -673,13 +861,22 @@ class MIOVoiceAssistant:
                     # M.I.O. wake word detected, switch to command listening mode
                     self.listening_for_wake_word = False
 
-                # Phase 2: Listen for command after wake word
-                print("🎯 Wake word detected! What brilliant task shall I handle now?")
+                # Phase 2: Listen for command after wake word or in conversational mode
+                if self._conversational_mode:
+                    time_remaining = self._conversation_timeout - int(time.time() - self._last_interaction_time)
+                    print(f"🗨️ Conversational mode - What else can I help with? ({time_remaining}s remaining)")
+                else:
+                    print("🎯 Wake word detected! What brilliant task shall I handle now?")
+                
                 user_input = self.listen()
 
                 if user_input is None:
                     # Return to wake word listening after timeout/error
-                    print("⚠️ Silence? How unlike you. Back to sleep I go...")
+                    if self._conversational_mode:
+                        print("⚠️ No follow-up question? Back to sleep then...")
+                        self._conversational_mode = False
+                    else:
+                        print("⚠️ Silence? How unlike you. Back to sleep I go...")
                     self.listening_for_wake_word = True
                     continue
 
@@ -725,8 +922,95 @@ class MIOVoiceAssistant:
                         print("What's next? I'm ready to dazzle you again...")
                         continue
 
+                # Check for weather requests
+                if any(word in user_input.lower() for word in ["weather", "temperature", "forecast"]):
+                    location = "Green Bay, Wisconsin"  # Default to Will's location
+                    if "in" in user_input.lower():
+                        # Extract location if specified
+                        parts = user_input.lower().split("in")
+                        if len(parts) > 1:
+                            location = parts[1].strip()
+                    response = self.get_weather(location)
+                    self.speak(response)
+                    
+                    # Enter conversational mode
+                    self._conversational_mode = True
+                    self._last_interaction_time = time.time()
+                    continue
+
+                # Check for web search requests
+                elif any(word in user_input.lower() for word in ["search", "google", "look up"]):
+                    # Extract search query
+                    query = user_input.lower()
+                    for trigger in ["search for", "search", "google", "look up"]:
+                        if trigger in query:
+                            query = query.split(trigger, 1)[1].strip()
+                            break
+                    response = self.search_web(query)
+                    self.speak(response)
+                    
+                    # Enter conversational mode
+                    self._conversational_mode = True
+                    self._last_interaction_time = time.time()
+                    continue
+
+                # Check for system info requests
+                elif any(word in user_input.lower() for word in ["battery", "memory", "cpu", "disk", "system info"]):
+                    response = self.get_system_info(user_input.lower())
+                    self.speak(response)
+                    
+                    # Enter conversational mode
+                    self._conversational_mode = True
+                    self._last_interaction_time = time.time()
+                    continue
+
+                # Check for time/date requests
+                elif any(word in user_input.lower() for word in ["time", "date", "day", "year"]):
+                    response = self.get_time_info(user_input.lower())
+                    self.speak(response)
+                    
+                    # Enter conversational mode
+                    self._conversational_mode = True
+                    self._last_interaction_time = time.time()
+                    continue
+
+                # Check for file management requests
+                elif any(word in user_input.lower() for word in ["list files", "show files", "create folder", "delete file"]):
+                    response = self.manage_files(user_input.lower())
+                    self.speak(response)
+                    
+                    # Enter conversational mode
+                    self._conversational_mode = True
+                    self._last_interaction_time = time.time()
+                    continue
+
+                # Check for system control requests
+                elif any(word in user_input.lower() for word in ["volume", "brightness", "mute", "unmute", "sleep", "lock"]):
+                    response = self.control_system(user_input.lower())
+                    self.speak(response)
+                    
+                    # Enter conversational mode
+                    self._conversational_mode = True
+                    self._last_interaction_time = time.time()
+                    continue
+
+                # Check for microphone switching requests
+                elif any(word in user_input.lower() for word in ["switch microphone", "use airpods", "use built-in", "change microphone"]):
+                    if "airpods" in user_input.lower():
+                        response = self.switch_microphone("airpods")
+                    elif "built-in" in user_input.lower():
+                        response = self.switch_microphone("built-in")
+                    else:
+                        response = self.switch_microphone()  # Auto-switch
+                    self.speak(response)
+                    
+                    # Enter conversational mode
+                    self._conversational_mode = True
+                    self._last_interaction_time = time.time()
+                    continue
+
                 # Check for terminal command requests
-                if user_input.startswith(("run command", "execute", "terminal")):
+                elif user_input.startswith(("run command", "execute", "terminal")):
                     cmd = user_input.split(" ", 2)[-1]
                     print(f"🔧 Running your command: {cmd}")
                     output = self.run_terminal_command(cmd)
@@ -736,10 +1020,10 @@ class MIOVoiceAssistant:
                     else:
                         self.speak("Done. Was there ever any doubt?")
 
-                    # Return to wake word listening
-                    self.listening_for_wake_word = True
-                    print("What's next? I'm ready to dazzle you again...")
-                    continue  # Continue to next loop to start listening again
+                    # Enter conversational mode
+                    self._conversational_mode = True
+                    self._last_interaction_time = time.time()
+                    continue
 
                 # Build the prompt with previous context and M.I.O. personality
                 if self.previous_prompt:
