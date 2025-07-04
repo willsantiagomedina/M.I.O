@@ -44,6 +44,8 @@ class MIOVoiceAssistant:
         # M.I.O. wake word detection
         self.wake_word = "mio"
         self.listening_for_wake_word = True
+        self._background_monitoring = False
+        self._last_status_print = 0
         
         # Audio processing flags
         self._stop_speaking = False
@@ -397,20 +399,15 @@ class MIOVoiceAssistant:
         return random.choice(responses)
     
     def listen_for_wake_word(self) -> bool:
-        """Listen for M.I.O.'s wake word activation trigger."""
+        """Listen for M.I.O.'s wake word activation trigger with periodic sampling."""
         try:
+            # Quick microphone access - sample for 2 seconds then release
             with self.microphone as source:
-                print(f"💤 Napping... Say '{self.wake_word}', 'wakey wakey', or 'M.I.O.' when you need my genius!")
-                print(f"🔊 Energy threshold: {self.recognizer.energy_threshold}")
+                # Very quick ambient noise adjustment
+                self.recognizer.adjust_for_ambient_noise(source, duration=0.1)
                 
-                # Quick ambient noise adjustment
-                self.recognizer.adjust_for_ambient_noise(source, duration=0.3)
-                print(f"📊 Adjusted threshold: {self.recognizer.energy_threshold}")
-                
-                # Shorter timeout for wake word detection
-                print("🎧 Listening for audio...")
-                audio = self.recognizer.listen(source, timeout=3, phrase_time_limit=5)
-                print("🎵 Audio captured! Processing...")
+                # Short, periodic sampling to avoid audio muffling
+                audio = self.recognizer.listen(source, timeout=1, phrase_time_limit=2)
             
             # Try to convert speech to text with better error handling
             try:
@@ -447,10 +444,10 @@ class MIOVoiceAssistant:
                 return False
                 
         except sr.WaitTimeoutError:
-            print("⏰ No speech detected within timeout")
+            # Silent timeout - normal behavior for background monitoring
             return False  # Continue listening for wake word
         except sr.UnknownValueError:
-            print("🔇 Audio captured but couldn't understand speech")
+            # Silent - no speech detected, normal for background monitoring
             return False  # Continue listening for wake word
         except sr.RequestError as e:
             print(f"🔴 Speech recognition API error: {e}")
@@ -641,8 +638,16 @@ class MIOVoiceAssistant:
             try:
                 # Phase 1: Listen for wake word
                 if self.listening_for_wake_word:
+                    # Print status occasionally to show M.I.O. is monitoring
+                    current_time = time.time()
+                    if current_time - self._last_status_print > 300:  # Every 5 minutes
+                        print(f"💤 M.I.O. background monitoring active... (Say '{self.wake_word}' to activate)")
+                        self._last_status_print = current_time
+                    
                     wake_detected = self.listen_for_wake_word()
                     if not wake_detected:
+                        # Sleep to prevent continuous microphone usage and audio muffling
+                        time.sleep(2)  # Wait 2 seconds before next detection attempt
                         continue  # Keep listening for wake word
 
                     # M.I.O. wake word detected, switch to command listening mode
