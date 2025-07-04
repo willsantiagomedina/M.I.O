@@ -77,10 +77,10 @@ class MIOVoiceAssistant:
             raise Exception(f"Microphone calibration failed: {e}")
         
         # Enhanced noise handling configuration - IMPROVED LISTENING
-        self.recognizer.energy_threshold = 400
+        self.recognizer.energy_threshold = 200  # More sensitive for better detection
         self.recognizer.dynamic_energy_threshold = True
-        self.recognizer.pause_threshold = 1.0  # Pause threshold for wake words
-        self.recognizer.non_speaking_duration = 0.8  # Non-speaking duration
+        self.recognizer.pause_threshold = 0.8  # Shorter pause for quicker response
+        self.recognizer.non_speaking_duration = 0.6  # Shorter non-speaking duration
         
         print(f"⚙️ Final energy threshold: {self.recognizer.energy_threshold}")
         
@@ -603,8 +603,8 @@ class MIOVoiceAssistant:
                 # Minimal ambient noise adjustment
                 self.recognizer.adjust_for_ambient_noise(source, duration=0.05)
                 
-                # Very short burst - reduces privacy indicator blinking
-                audio = self.recognizer.listen(source, timeout=0.3, phrase_time_limit=self._microphone_burst_duration)
+                # Improved burst for better detection while maintaining privacy
+                audio = self.recognizer.listen(source, timeout=1.0, phrase_time_limit=2.0)
             
             # Try to convert speech to text with better error handling
             try:
@@ -855,7 +855,7 @@ class MIOVoiceAssistant:
                     wake_detected = self.listen_for_wake_word()
                     if not wake_detected:
                         # Sleep to prevent continuous microphone usage and audio muffling
-                        time.sleep(3)  # Increased to 3 seconds for better privacy
+                        time.sleep(1.5)  # Reduced for better responsiveness
                         continue  # Keep listening for wake word
 
                     # M.I.O. wake word detected, switch to command listening mode
