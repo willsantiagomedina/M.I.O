@@ -1,0 +1,11 @@
+calibration_data:
+  ambient_noise_db: -68.71129608154297
+  calibration_date: '2025-07-10T11:54:55.977564'
+  sample_rate: 48000
+  speech_level_db: -74.55677795410156
+speech_recognition:
+  dynamic_energy_ratio: 1.5
+  dynamic_energy_threshold: false
+  energy_threshold: -62.71129608154297
+  non_speaking_duration: 0.8
+  pause_threshold: 1.0

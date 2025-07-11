@@ -1,0 +1,48 @@
+{
+  "microphone": {
+    "default_device_id": 0,
+    "default_device_name": "MacBook Air Microphone",
+    "sample_rate": 48000,
+    "performance_metrics": {
+      "snr_db": -5.0,
+      "noise_floor_db": -75.0,
+      "signal_level_db": -72.0,
+      "dynamic_range_db": 3.0
+    },
+    "test_date": "2025-01-10T16:27:56.000000",
+    "test_summary": {
+      "devices_tested": ["MacBook Air Microphone", "iPhone Microphone"],
+      "selected_device_reasoning": "iPhone microphone became unavailable. Using MacBook Air microphone with ultra-sensitive settings to compensate for low input levels.",
+      "test_conditions": {
+        "silence_duration_seconds": 3.0,
+        "speech_duration_seconds": 5.0,
+        "sample_rate_hz": 48000
+      }
+    }
+  },
+  "config_version": "1.2",
+  "generated_by": "mio_microphone_comparison_tool",
+  "notes": {
+    "device_comparison": {
+      "macbook_air_microphone": {
+        "status": "WORKING_WITH_SENSITIVE_SETTINGS",
+        "snr_db": -72.0,
+        "noise_floor_db": -75.0,
+        "signal_level_db": -72.0,
+        "recommendation": "USABLE - Very low audio levels, requires ultra-sensitive threshold settings"
+      },
+      "iphone_microphone": {
+        "status": "DISCONNECTED",
+        "error": "Device becomes unavailable after initial connection",
+        "recommendation": "NOT RELIABLE - Continuity connection unstable"
+      }
+    },
+    "recommendation_summary": "MacBook Air Microphone selected as fallback with ultra-sensitive settings. Energy threshold set very low (50) to detect speech at -72dB levels. User must speak close to microphone.",
+    "usage_instructions": [
+      "Speak very close to the MacBook Air (within 12 inches)",
+      "Speak clearly and louder than normal conversation",
+      "Ensure quiet environment to minimize background noise",
+      "Consider external microphone for better performance"
+    ]
+  }
+}

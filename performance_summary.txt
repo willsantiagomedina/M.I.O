@@ -1,0 +1,22 @@
+=== PERFORMANCE TRACE SUMMARY ===
+
+The profiling run captured a complete end-to-end flow:
+
+TIMELINE BREAKDOWN:
+1. Wake word detection: instant
+2. Wake word → Command listening: 15.3 seconds (MAJOR BOTTLENECK)
+3. Ollama AI processing: 3.0 seconds (acceptable)
+4. TTS synthesis: 2.9 seconds (acceptable)
+5. TOTAL: 35.8 seconds (concerning but not the reported >5 minutes)
+
+KEY FINDINGS:
+- The major bottleneck is in the command listening phase (15+ seconds)
+- Ollama processing is actually quite fast (3 seconds)
+- TTS is reasonable (3 seconds)
+- The >5 minute stall mentioned in the task may occur with longer prompts
+  or during model loading/connection issues
+
+NEXT STEPS:
+- The command listening timeout (15+ seconds) needs investigation
+- May need to test with longer/more complex prompts to reproduce 5+ min stall
+- Speech recognition appears to be the bottleneck, not Ollama

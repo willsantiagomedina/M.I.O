@@ -1,0 +1,94 @@
+{
+  "timestamp": "2025-07-10 11:59:18",
+  "target_criteria": {
+    "recall": 95.0,
+    "false_positive_rate": 2.0
+  },
+  "best_sensitivity": null,
+  "results": [
+    {
+      "sensitivity": 0.4,
+      "true_positives": 27,
+      "false_negatives": 0,
+      "true_negatives": 7,
+      "false_positives": 19,
+      "recall": 100.0,
+      "precision": 58.69565217391305,
+      "false_positive_rate": 73.07692307692307,
+      "total_positive_tests": 27,
+      "total_negative_tests": 26
+    },
+    {
+      "sensitivity": 0.45,
+      "true_positives": 27,
+      "false_negatives": 0,
+      "true_negatives": 15,
+      "false_positives": 11,
+      "recall": 100.0,
+      "precision": 71.05263157894737,
+      "false_positive_rate": 42.30769230769231,
+      "total_positive_tests": 27,
+      "total_negative_tests": 26
+    },
+    {
+      "sensitivity": 0.5,
+      "true_positives": 27,
+      "false_negatives": 0,
+      "true_negatives": 15,
+      "false_positives": 11,
+      "recall": 100.0,
+      "precision": 71.05263157894737,
+      "false_positive_rate": 42.30769230769231,
+      "total_positive_tests": 27,
+      "total_negative_tests": 26
+    },
+    {
+      "sensitivity": 0.55,
+      "true_positives": 27,
+      "false_negatives": 0,
+      "true_negatives": 19,
+      "false_positives": 7,
+      "recall": 100.0,
+      "precision": 79.41176470588235,
+      "false_positive_rate": 26.923076923076923,
+      "total_positive_tests": 27,
+      "total_negative_tests": 26
+    },
+    {
+      "sensitivity": 0.6,
+      "true_positives": 27,
+      "false_negatives": 0,
+      "true_negatives": 21,
+      "false_positives": 5,
+      "recall": 100.0,
+      "precision": 84.375,
+      "false_positive_rate": 19.230769230769234,
+      "total_positive_tests": 27,
+      "total_negative_tests": 26
+    },
+    {
+      "sensitivity": 0.6499999999999999,
+      "true_positives": 27,
+      "false_negatives": 0,
+      "true_negatives": 21,
+      "false_positives": 5,
+      "recall": 100.0,
+      "precision": 84.375,
+      "false_positive_rate": 19.230769230769234,
+      "total_positive_tests": 27,
+      "total_negative_tests": 26
+    },
+    {
+      "sensitivity": 0.7,
+      "true_positives": 24,
+      "false_negatives": 3,
+      "true_negatives": 22,
+      "false_positives": 4,
+      "recall": 88.88888888888889,
+      "precision": 85.71428571428571,
+      "false_positive_rate": 15.384615384615385,
+      "total_positive_tests": 27,
+      "total_negative_tests": 26
+    }
+  ]
+}

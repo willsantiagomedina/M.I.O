@@ -1,0 +1,15 @@
+M.I.O. Mixtral Baseline Performance Metrics
+Generated: 2025-07-04 17:43:47
+Model: mixtral:8x7b-instruct-v0.1-q4_0
+Successful queries: 4/5
+Average latency: 6.03 seconds
+Best latency: 6.02 seconds
+Worst latency: 6.03 seconds
+Median latency: 6.03 seconds
+Standard deviation: 0.01 seconds
+
+Individual measurements:
+1. 6.03s - 'What is 2+2?'
+2. 6.03s - 'Hello, how are you?'
+3. 6.02s - 'What time is it?'
+4. 6.02s - 'Tell me a joke'

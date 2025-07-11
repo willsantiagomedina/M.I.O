@@ -76,11 +76,11 @@ class MIOVoiceAssistant:
             print(f"⚠️ Microphone calibration warning: {e}")
             raise Exception(f"Microphone calibration failed: {e}")
         
-        # Enhanced noise handling configuration - IMPROVED LISTENING
-        self.recognizer.energy_threshold = 200  # More sensitive for better detection
-        self.recognizer.dynamic_energy_threshold = True
-        self.recognizer.pause_threshold = 0.8  # Shorter pause for quicker response
-        self.recognizer.non_speaking_duration = 0.6  # Shorter non-speaking duration
+        # Enhanced noise handling configuration - ULTRA-SENSITIVE FOR LOW-LEVEL MICS
+        self.recognizer.energy_threshold = 50   # Ultra-low threshold for very quiet microphones
+        self.recognizer.dynamic_energy_threshold = False  # Disable auto-adjustment to maintain sensitivity
+        self.recognizer.pause_threshold = 1.0   # Slightly longer pause to avoid cutting off speech
+        self.recognizer.non_speaking_duration = 0.8  # Longer non-speaking duration for stability
         
         print(f"⚙️ Final energy threshold: {self.recognizer.energy_threshold}")
         
@@ -95,6 +95,19 @@ class MIOVoiceAssistant:
         
         # Previous prompt tracking
         self.previous_prompt: str | None = None
+        
+        # Learning system
+        self.wake_word_stats = self._load_learning_data("wake_word_stats.json", {
+            "mio": 0, "wakey wakey": 0, "M.I.O.": 0, "hey mio": 0, "wake up": 0,
+            "meo": 0, "meho": 0, "miyo": 0, "mee-oh": 0, "mee yo": 0, "meyo": 0
+        })
+        self.emotional_tendencies = self._load_learning_data("emotional_tendencies.json", {
+            "sarcasm_level": 0.7,  # Default medium sarcasm
+            "patience_level": 0.5,  # Default medium patience
+            "formality_level": 0.3,  # Default casual
+            "user_interaction_count": 0,
+            "preferred_response_types": {}
+        })
         
         # M.I.O.-style responses
         self.mio_responses = {
@@ -123,10 +136,36 @@ class MIOVoiceAssistant:
                 "Goodbye for now. Do try to survive without my wisdom."
             ]
         }
+        
+        # Wake word learning
+        self.wake_word_usages = {wake: 0 for wake in [
+            "mio", "wakey wakey", "M.I.O.", "hey mio", "wake up"
+        ]}
 
     def _find_best_microphone(self):
-        """Find the best available microphone for the system."""
-        print("🔍 Detecting available microphones...")
+        """Find the best available microphone using configuration file."""
+        print("🔍 Loading microphone configuration...")
+        
+        # Try to load configuration file first
+        try:
+            with open('mio_mic_config.json', 'r') as f:
+                config = json.load(f)
+            
+            device_id = config['microphone']['default_device_id']
+            device_name = config['microphone']['default_device_name']
+            
+            print(f"📋 Configuration found: {device_name} (ID: {device_id})")
+            
+            # Verify the device is still available
+            mic_list = sr.Microphone.list_microphone_names()
+            if device_id < len(mic_list) and device_name.lower() in mic_list[device_id].lower():
+                print(f"✅ Using configured microphone: {device_name} (index {device_id})")
+                return sr.Microphone(device_index=device_id)
+            else:
+                print(f"⚠️ Configured device not available, falling back to detection...")
+                
+        except Exception as e:
+            print(f"📋 No configuration file found, detecting microphones...")
         
         try:
             # List all available microphones
@@ -136,8 +175,9 @@ class MIOVoiceAssistant:
             for i, name in enumerate(mic_list):
                 print(f"  {i}: {name}")
             
-            # Prioritize AirPods, then built-in microphones for macOS
+            # Updated priority: iPhone first, then AirPods, then built-in
             preferred_mics = [
+                "iPhone Microphone",  # iPhone via Continuity (best quality)
                 "Will Yadiel's AirPods",  # Your AirPods
                 "AirPods",  # Any AirPods
                 "MacBook Air Microphone",
@@ -569,7 +609,101 @@ class MIOVoiceAssistant:
             print(f"✅ Updated profile with: {new_info}")
         except Exception as e:
             print(f"❌ Error updating user profile: {e}")
-
+    
+    def _load_learning_data(self, filepath: str, default_data: dict) -> dict:
+        """Load learning data from JSON file or create with defaults."""
+        try:
+            with open(filepath, "r") as f:
+                data = json.load(f)
+                # Merge with defaults to handle new keys
+                for key, value in default_data.items():
+                    if key not in data:
+                        data[key] = value
+                return data
+        except FileNotFoundError:
+            self._save_learning_data(filepath, default_data)
+            return default_data.copy()
+        except Exception as e:
+            print(f"⚠️ Error loading learning data from {filepath}: {e}")
+            return default_data.copy()
+    
+    def _save_learning_data(self, filepath: str, data: dict) -> None:
+        """Save learning data to JSON file."""
+        try:
+            with open(filepath, "w") as f:
+                json.dump(data, f, indent=2)
+        except Exception as e:
+            print(f"⚠️ Error saving learning data to {filepath}: {e}")
+    
+    def _update_wake_word_stats(self, detected_wake_word: str) -> None:
+        """Update wake word usage statistics."""
+        if detected_wake_word in self.wake_word_stats:
+            self.wake_word_stats[detected_wake_word] += 1
+            self._save_learning_data("wake_word_stats.json", self.wake_word_stats)
+            print(f"📊 Wake word '{detected_wake_word}' used {self.wake_word_stats[detected_wake_word]} times")
+    
+    def _adapt_emotional_response(self, user_input: str, response_type: str) -> None:
+        """Adapt emotional tendencies based on user interactions."""
+        self.emotional_tendencies["user_interaction_count"] += 1
+        
+        # Track preferred response types
+        if response_type not in self.emotional_tendencies["preferred_response_types"]:
+            self.emotional_tendencies["preferred_response_types"][response_type] = 0
+        self.emotional_tendencies["preferred_response_types"][response_type] += 1
+        
+        # Adjust sarcasm based on user input tone (simple keyword analysis)
+        polite_words = ["please", "thank you", "thanks", "sorry", "excuse me"]
+        casual_words = ["hey", "yo", "sup", "what's up", "dude"]
+        
+        if any(word in user_input.lower() for word in polite_words):
+            # User is polite, slightly reduce sarcasm
+            self.emotional_tendencies["sarcasm_level"] = max(0.1, 
+                self.emotional_tendencies["sarcasm_level"] - 0.01)
+            self.emotional_tendencies["formality_level"] = min(0.9,
+                self.emotional_tendencies["formality_level"] + 0.01)
+        
+        elif any(word in user_input.lower() for word in casual_words):
+            # User is casual, slightly increase sarcasm
+            self.emotional_tendencies["sarcasm_level"] = min(0.9, 
+                self.emotional_tendencies["sarcasm_level"] + 0.01)
+            self.emotional_tendencies["formality_level"] = max(0.1,
+                self.emotional_tendencies["formality_level"] - 0.01)
+        
+        self._save_learning_data("emotional_tendencies.json", self.emotional_tendencies)
+    
+    def _get_adaptive_wake_words(self) -> list:
+        """Get wake words sorted by usage frequency for better detection."""
+        # Sort wake words by usage count (most used first)
+        sorted_words = sorted(self.wake_word_stats.items(), 
+                            key=lambda x: x[1], reverse=True)
+        return [word for word, count in sorted_words]
+    
+    def _generate_learning_stats(self) -> str:
+        """Generate a summary of learning statistics."""
+        # Wake word stats
+        most_used_wake = max(self.wake_word_stats.items(), key=lambda x: x[1])
+        total_wake_uses = sum(self.wake_word_stats.values())
+        
+        # Emotional tendencies
+        sarcasm = int(self.emotional_tendencies["sarcasm_level"] * 100)
+        formality = int(self.emotional_tendencies["formality_level"] * 70)
+        interactions = self.emotional_tendencies["user_interaction_count"]
+        
+        stats = f"Here's what I've learned about you: "
+        stats += f"You've activated me {total_wake_uses} times, "
+        stats += f"mostly using '{most_used_wake[0]}' which you've said {most_used_wake[1]} times. "
+        stats += f"My current sarcasm level is {sarcasm}% and formality is {formality}%. "
+        stats += f"We've had {interactions} interactions together. "
+        
+        if sarcasm > 70:
+            stats += "I'm quite sarcastic with you now."
+        elif sarcasm < 30:
+            stats += "I've learned to be gentler with you."
+        else:
+            stats += "I've found a nice balance in our conversations."
+            
+        return stats
+    
     def speak(self, text: str) -> None:
         """Generate M.I.O.'s voice response with interrupt capability for natural conversation."""
         print(f"M.I.O.: {text}")
@@ -611,11 +745,8 @@ class MIOVoiceAssistant:
                 text = self.recognizer.recognize_google(audio, language='en-US').lower()
                 print(f"🎯 Heard: '{text}'")
                 
-                # Check if wake word is detected (more flexible matching)
-                wake_words = [
-                    "mio", "meo", "meho", "miyo", "mee-oh", "mee yo", "meyo",
-                    "wakey wakey", "wake up", "hey mio", "hey meo"
-                ]
+                # Check if wake word is detected (adaptive ordering)
+                wake_words = self._get_adaptive_wake_words()
                 
                 # Normalize text for comparison (remove punctuation and spaces, convert to lowercase)
                 import re
@@ -626,6 +757,7 @@ class MIOVoiceAssistant:
                     normalized_wake = re.sub(r'[^a-zA-Z0-9]', '', wake).lower()
                     if normalized_wake in normalized_text:
                         print(f"✨ Wake word detected: '{wake}' in '{text}'")
+                        self._update_wake_word_stats(wake)
                         self.speak(self.get_mio_response("greeting"))
                         return True
                 
@@ -662,20 +794,23 @@ class MIOVoiceAssistant:
         # Set longer pause detection for command listening
         self.recognizer.pause_threshold = 4.0  # Wait 4 seconds of silence
         self.recognizer.non_speaking_duration = 4.0  # Non-speaking duration of 4 seconds
-        
+
         try:
             with self.microphone as source:
-                print("I'm listening... (I'll wait 4 seconds of silence before deciding you're done)")
+                print("I'm listening... speak your command now.")
                 self.recognizer.adjust_for_ambient_noise(source, duration=0.5)
-
-                # Listen with extended timeout and no phrase limit
-                audio = self.recognizer.listen(source, timeout=None, phrase_time_limit=None)
+                
+                # Listen for commands with timeout
+                audio = self.recognizer.listen(source, timeout=10, phrase_time_limit=10)
 
             print("Processing your eloquent words...")
-            text = self.recognizer.recognize_google(audio)
+            text = self.recognizer.recognize_google(audio, language='en-US')
             print(f"Got it: {text}")
             return text.lower()
-            
+
+        except sr.WaitTimeoutError:
+            print("Silence detected. Returning to wake word mode.")
+            return None
         except sr.UnknownValueError:
             print("That was... creative. But I couldn't quite make it out.")
             return None
@@ -1008,6 +1143,16 @@ class MIOVoiceAssistant:
                     self._conversational_mode = True
                     self._last_interaction_time = time.time()
                     continue
+                    
+                # Check for learning statistics requests
+                elif any(word in user_input.lower() for word in ["show learning", "learning stats", "wake word stats", "emotional stats"]):
+                    stats_response = self._generate_learning_stats()
+                    self.speak(stats_response)
+                    
+                    # Enter conversational mode
+                    self._conversational_mode = True
+                    self._last_interaction_time = time.time()
+                    continue
 
                 # Check for terminal command requests
                 elif user_input.startswith(("run command", "execute", "terminal")):
@@ -1025,11 +1170,20 @@ class MIOVoiceAssistant:
                     self._last_interaction_time = time.time()
                     continue
 
-                # Build the prompt with previous context and M.I.O. personality
+                # Build the prompt with previous context and adaptive M.I.O. personality
+                sarcasm_level = self.emotional_tendencies["sarcasm_level"]
+                formality_level = self.emotional_tendencies["formality_level"]
+                
+                sarcasm_desc = "very sarcastic" if sarcasm_level > 0.7 else "moderately sarcastic" if sarcasm_level > 0.4 else "mildly sarcastic"
+                formality_desc = "formal" if formality_level > 0.7 else "casual" if formality_level < 0.3 else "balanced"
+                
                 if self.previous_prompt:
-                    combined = f"You are M.I.O., a high-functioning AI assistant with a dry, teasing personality. Be concise by default. You're elegant, articulate, and helpful — but with a sharp wit. Gently tease the user in a playful way, especially when they ask obvious or repetitive things. Never be offensive or cruel. If the user asks for more detail, expand gracefully. You're always aware, always calm, and sometimes a little smug. In previous turn user said: '{self.previous_prompt}'. Now user says: '{user_input}'. Respond as M.I.O. would."
+                    combined = f"You are M.I.O., a high-functioning AI assistant with a {sarcasm_desc} and {formality_desc} personality. Be concise by default. You're elegant, articulate, and helpful — but with a sharp wit. Gently tease the user in a playful way, especially when they ask obvious or repetitive things. Never be offensive or cruel. If the user asks for more detail, expand gracefully. You're always aware, always calm, and sometimes a little smug. In previous turn user said: '{self.previous_prompt}'. Now user says: '{user_input}'. Respond as M.I.O. would."
                 else:
-                    combined = f"You are M.I.O., a high-functioning AI assistant with a dry, teasing personality. Be concise by default. You're elegant, articulate, and helpful — but with a sharp wit. Gently tease the user in a playful way, especially when they ask obvious or repetitive things. Never be offensive or cruel. If the user asks for more detail, expand gracefully. You're always aware, always calm, and sometimes a little smug. User says: '{user_input}'. Respond as M.I.O. would."
+                    combined = f"You are M.I.O., a high-functioning AI assistant with a {sarcasm_desc} and {formality_desc} personality. Be concise by default. You're elegant, articulate, and helpful — but with a sharp wit. Gently tease the user in a playful way, especially when they ask obvious or repetitive things. Never be offensive or cruel. If the user asks for more detail, expand gracefully. You're always aware, always calm, and sometimes a little smug. User says: '{user_input}'. Respond as M.I.O. would."
+                
+                # Track this interaction for learning
+                self._adapt_emotional_response(user_input, "general_query")
 
                 # Query the model
                 print("🧠 Let me work my magic on this one...")

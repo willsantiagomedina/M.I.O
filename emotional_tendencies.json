@@ -1,0 +1,9 @@
+{
+  "sarcasm_level": 0.8200000000000001,
+  "patience_level": 0.5,
+  "formality_level": 0.17999999999999988,
+  "user_interaction_count": 39,
+  "preferred_response_types": {
+    "general_query": 39
+  }
+}

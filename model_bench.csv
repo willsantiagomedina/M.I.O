@@ -1,0 +1,12 @@
+model,test_prompt,time_seconds,avg_time_seconds,response_quality,meets_sub_2s_requirement,notes
+mistral:7b-instruct-q4_K_M,machine_learning_summary,7.206,6.470,high,no,Good quality but slow
+mistral:7b-instruct-q4_K_M,ai_explanation,5.734,6.470,high,no,Comprehensive explanations
+phi3:mini,machine_learning_summary,15.327,9.612,high,no,Good quality but very slow
+phi3:mini,ai_explanation,3.896,9.612,high,no,Variable performance
+gemma:2b,machine_learning_summary,3.540,5.805,medium,no,Fastest initially but inconsistent
+gemma:2b,ai_explanation,8.069,5.805,medium,no,Detailed but slower on complex prompts
+
+RECOMMENDATION: None of the models consistently meet the sub-2s requirement
+- gemma:2b is fastest on average (5.8s) but quality is medium
+- mistral:7b-instruct-q4_K_M has best quality but slowest average (6.5s)
+- phi3:mini is most inconsistent (3.9s to 15.3s range)
