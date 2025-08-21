@@ -7,6 +7,7 @@ Wake Words: 'mio', 'wakey wakey', 'M.I.O.', 'hey mio', 'wake up'
 """
 
 import speech_recognition as sr
+import os
 import requests
 import json
 import time
@@ -92,6 +93,9 @@ class MIOVoiceAssistant:
         self.executor = concurrent.futures.ThreadPoolExecutor(max_workers=4)
         self._audio_cache = {}
         self._response_cache = {}
+
+        # Voice configuration
+        self.voice_style = os.environ.get("MIO_VOICE_STYLE", "calm")
         
         # Previous prompt tracking
         self.previous_prompt: str | None = None
@@ -705,18 +709,50 @@ class MIOVoiceAssistant:
         return stats
     
     def speak(self, text: str) -> None:
-        """Generate M.I.O.'s voice response with interrupt capability for natural conversation."""
+        """Generate M.I.O.'s voice response via modular prosody→vocoder→playback with interrupt capability."""
         print(f"M.I.O.: {text}")
         try:
             with open("mio_state.json", "w") as f:
                 json.dump({"speaking": True}, f)
         except Exception:
             pass
+
+        # Lazy import to avoid startup cost when not speaking yet
         try:
-            subprocess.run(['say', '-v', 'Karen', text], check=True)
+            from voice import VoiceEngine
+            voice_engine = getattr(self, "_voice_engine", None)
+            if voice_engine is None:
+                voice_engine = self._voice_engine = VoiceEngine(style=self.voice_style)
+
+            # Provide an interrupt hook: stop speaking if wake word is detected elsewhere
+            def interrupted() -> bool:
+                return getattr(self, "_stop_speaking", False)
+
+            # Start a lightweight interruption listener: if user starts speaking, stop TTS
+            def _interrupt_callback(recognizer, audio):
+                try:
+                    text_partial = recognizer.recognize_google(audio, language='en-US')
+                    if text_partial and len(text_partial) > 0:
+                        self._stop_speaking = True
+                except Exception:
+                    pass
+
+            try:
+                if not getattr(self, "_interrupt_listener", None):
+                    self._start_interrupt_listener(_interrupt_callback)
+            except Exception:
+                pass
+
+            voice_engine.speak(text, interrupt_check=interrupted)
+            self._stop_speaking = False
         except Exception as e:
-            print(f"⚠️ Speech synthesis error: {e}")
-            print("Continuing without speech...")
+            # Fallback to system say if voice engine fails
+            try:
+                subprocess.run(['say', '-v', 'Karen', text], check=True)
+            except Exception:
+                print(f"⚠️ Speech synthesis error: {e}")
+                print("Continuing without speech...")
+
         try:
             with open("mio_state.json", "w") as f:
                 json.dump({"speaking": False}, f)
