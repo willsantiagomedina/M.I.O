@@ -2,6 +2,7 @@ import os
 import subprocess
 import tempfile
 from typing import Optional, Tuple
+import shlex
 
 try:
     from gtts import gTTS  # type: ignore
@@ -11,7 +12,11 @@ except Exception:
 
 
 def _find_piper_binary() -> Optional[str]:
+    env_bin = os.environ.get("PIPER_BIN")
+    if env_bin and os.path.exists(env_bin) and os.access(env_bin, os.X_OK):
+        return env_bin
     candidates = [
+        os.path.join(os.getcwd(), "piper", "piper"),
         "/workspace/piper/piper",
         "/usr/local/bin/piper",
         "/opt/homebrew/bin/piper",
@@ -25,14 +30,31 @@ def _find_piper_binary() -> Optional[str]:
 
 
 def _find_piper_model() -> Tuple[Optional[str], Optional[str]]:
-    model = "/workspace/models/en_US/en_US-lessac-medium.onnx"
-    cfg = "/workspace/models/en_US/en_US-lessac-medium.onnx.json"
-    if os.path.exists(model) and os.path.exists(cfg):
-        return model, cfg
-    model = "./models/en_US/en_US-lessac-medium.onnx"
-    cfg = "./models/en_US/en_US-lessac-medium.onnx.json"
-    if os.path.exists(model) and os.path.exists(cfg):
-        return model, cfg
+    env_model = os.environ.get("PIPER_MODEL")
+    env_cfg = os.environ.get("PIPER_CONFIG")
+    if env_model and env_cfg and os.path.exists(env_model) and os.path.exists(env_cfg):
+        return env_model, env_cfg
+
+    # Prefer higher-quality voices if present
+    search_pairs = [
+        ("./models/en_US/en_US-amy-high.onnx", "./models/en_US/en_US-amy-high.onnx.json"),
+        ("./models/en_US/en_US-kristin-high.onnx", "./models/en_US/en_US-kristin-high.onnx.json"),
+        ("./models/en_US/en_US-amy-medium.onnx", "./models/en_US/en_US-amy-medium.onnx.json"),
+        ("./models/en_US/en_US-lessac-medium.onnx", "./models/en_US/en_US-lessac-medium.onnx.json"),
+    ]
+
+    # Also check absolute /workspace path if running in that environment
+    search_pairs += [
+        ("/workspace/models/en_US/en_US-amy-high.onnx", "/workspace/models/en_US/en_US-amy-high.onnx.json"),
+        ("/workspace/models/en_US/en_US-kristin-high.onnx", "/workspace/models/en_US/en_US-kristin-high.onnx.json"),
+        ("/workspace/models/en_US/en_US-amy-medium.onnx", "/workspace/models/en_US/en_US-amy-medium.onnx.json"),
+        ("/workspace/models/en_US/en_US-lessac-medium.onnx", "/workspace/models/en_US/en_US-lessac-medium.onnx.json"),
+    ]
+
+    for m, c in search_pairs:
+        if os.path.exists(m) and os.path.exists(c):
+            return m, c
+
     return None, None
 
 
@@ -62,6 +84,14 @@ class PiperVocoder:
             ]
             if self.config_path:
                 cmd.extend(["--config", self.config_path])
+
+            # Allow caller to tweak Piper via environment (e.g., "--length_scale 0.9")
+            extra = os.environ.get("PIPER_EXTRA_ARGS")
+            if extra:
+                try:
+                    cmd.extend(shlex.split(extra))
+                except Exception:
+                    pass
 
             proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
             stdout, stderr = proc.communicate(input=text, timeout=30)
