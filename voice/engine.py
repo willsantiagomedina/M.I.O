@@ -22,6 +22,7 @@ class VoiceEngine:
         self.gtts = GTTSVocoder()
         self.player = AudioPlayer()
         self._should_stop = False
+        self._breath_wav: Optional[str] = None
 
     def stop(self) -> None:
         self._should_stop = True
@@ -77,6 +78,9 @@ class VoiceEngine:
                 pause_s *= 1.05
             if seg.tone == "question":
                 pause_s *= 1.08
+            # Optionally play a soft breath sample for longer pauses
+            if seg.breath and self._breath_wav and os.path.exists(self._breath_wav):
+                self.player.play_wav_stream(self._breath_wav, interrupt_flag=interrupt_fn)
             time.sleep(min(pause_s, 1.0))
 
     def close(self) -> None:
